@@ -1,0 +1,13 @@
+# Optional: reuse xangi's existing GitHub CLI authentication without copying tokens.
+# Include after compose.wrapper.yaml when xangi already has an authenticated gh volume.
+services:
+  wrapper:
+    environment:
+      GITHUB_AUTH_MODE: gh
+      GH_CONFIG_DIR: /run/github-auth
+    volumes:
+      - xangi-github-auth:/run/github-auth:ro
+volumes:
+  xangi-github-auth:
+    external: true
+    name: ${TATSUTA_GITHUB_AUTH_VOLUME:-xangi_github-data}

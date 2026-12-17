@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>設定 · Tatsuta</title>
+<link rel="icon" href="/favicon.svg?v=1" type="image/svg+xml"><link rel="icon" href="/favicon.ico?v=1" sizes="16x16 32x32 48x48 64x64"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=1">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6fa;color:#1d2940;font:15px system-ui,sans-serif}header{background:#14243d;color:white;padding:24px 5%;display:flex;justify-content:space-between;align-items:center}h1{font-size:23px;margin:0}header p{color:#bfcde0;margin:6px 0 0}main{max-width:1120px;margin:28px auto;padding:0 24px}section{background:white;border:1px solid #dce3ef;border-radius:12px;padding:24px;margin:20px 0}h2{font-size:19px;margin-top:0}[hidden]{display:none!important}label{display:grid;gap:6px;color:#47556d}input,select,textarea,button{font:inherit;padding:10px;border:1px solid #c8d2e2;border-radius:6px;min-width:0}textarea{min-height:82px}button{background:#285fd0;color:white;border:0;cursor:pointer}button.secondary{background:#e9eef8;color:#284670}button:disabled{opacity:.5;cursor:wait}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px}.actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:16px}.wide{grid-column:1/-1}#notice{white-space:pre-wrap;padding:12px;background:#fff2da;display:none;border-radius:6px}small,.muted{color:#66768f}article{border-top:1px solid #e1e6ef;padding:16px 0}pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:300px;overflow:auto;background:#f4f6fa;padding:12px}.status{background:#edf2fb;padding:3px 8px;border-radius:6px}details{margin:10px 0}#connection{font-size:13px}.checkbox{display:flex;align-items:center;gap:8px}
+</style>
+<header><div><h1>設定</h1><p>プロジェクトとワーカーの役割・モデルを管理します。</p></div><a href="/" style="color:white">チャットに戻る</a><span id="connection">設定を読み込み中</span></header>
+<main><nav style="display:flex;gap:20px;margin-bottom:24px"><a href="/settings" aria-current="page">ワーカー設定</a><a href="/settings/main">メインのMCP・スキル</a><a href="/settings/projects">プロジェクト・GitHub</a></nav><div id="notice" role="alert"></div>
+<section><h2>プロジェクト別設定の対象</h2><label>対象プロジェクト<select id="project"></select></label><p class="muted">新規プロジェクトはチャットからメインに依頼するか、<a href="/settings/projects">プロジェクト管理</a>で登録できます。</p></section>
+<section><h2>役割とモデル</h2><p class="muted">共通設定を使い、必要な役割だけプロジェクトごとに変更できます。</p><div class="grid">
+<label>設定の範囲<select id="scope"><option value="global">すべてのプロジェクトの共通設定</option value="project">選択中のプロジェクト専用</option></select></label>
+<label>役割<select id="role"></select></label>
+<label>バックエンド<select id="backend" aria-label="バックエンド"><option value="">バックエンドを選択</option></select></label>
+<label>モデル<select id="model" aria-label="モデル"><option value="">バックエンドを選んでください</option></select><small id="modelStatus" role="status"></small></label>
+<label id="modelCustomLabel" hidden>モデルIDを直接指定<input id="modelCustom" placeholder="モデルID"></label>
+<label>推論強度（任意）<select id="reasoning" aria-label="推論強度（任意）"><option value="">指定しない</option></select></label>
+<label>作業場所<select id="workspaceId" aria-label="作業場所"><option value="">作業場所を選択</option></select><small id="workspaceStatus" role="status"></small></label>
+<label id="workspaceCustomLabel" hidden>作業場所IDを直接指定<input id="workspaceCustom" placeholder="xangiに登録済みのID"></label>
+<label class="wide">この役割への指示<textarea id="instructions" placeholder="作業方針、成果物の形式など"></textarea></label></div>
+<div class="actions"><button id="save">設定を保存</button><button class="secondary" id="inherit">専用設定を解除</button><button class="secondary" id="discover">候補を再取得</button><small id="source"></small></div></section>
+</main>
+<script>
+const $=id=>document.getElementById(id);let settings,assignments=[],generation=0,backendState,workspaceState;
+const custom='__custom__';
+async function api(path,method='GET',body){const r=await fetch('/api/'+path,{method,headers:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});if(r.status===401)location.reload();const data=await r.json();if(!r.ok)throw Error(data.error||r.statusText);return data}
+function notice(text){$('notice').textContent=text;$('notice').style.display=text?'block':'none'}
+function option(value,text){const o=document.createElement('option');o.value=value;o.textContent=text;return o}
+async function guard(fn){notice('');try{await fn()}catch(e){notice(e.message)}}
+function selected(select,value,label){if(value&&!Array.from(select.options).some(o=>o.value===value))select.append(option(value,label||value+'（保存済み・候補未確認）'));select.value=value||''}
+function customFields(){$('modelCustomLabel').hidden=$('model').value!==custom;$('workspaceCustomLabel').hidden=$('workspaceId').value!==custom}
+function currentConfig(){const a=assignments.find(a=>a.role===$('role').value);return ($('scope').value==='global'?settings.defaults[$('role').value]:a?.config)||{}}
+function renderBackends(value){const labels={codex:'Codex','claude-code':'Claude Code',claude:'Claude（保存済み）'};$('backend').replaceChildren(option('','バックエンドを選択'),...backendState.backends.map(id=>option(id,(labels[id]||id)+(backendState.connected?'':'（接続未確認）'))));selected($('backend'),value);$('connection').textContent=backendState.connected?'xangi接続済み':'xangi未接続'}
+function renderWorkspaces(value){const list=workspaceState?.workspaces||[];$('workspaceId').replaceChildren(option('','作業場所を選択'),...list.filter(w=>typeof w.id==='string').map(w=>option(w.id,(w.name||w.path||w.id)+(w.name?' — '+w.id:''))),option(custom,'IDを直接指定…'));selected($('workspaceId'),value);$('workspaceStatus').textContent=workspaceState?'xangiに登録されている作業場所です。':'xangi未接続のため候補を取得できません。';customFields()}
+async function loadModels(backend,model='',reasoning=''){
+ const token=++generation;$('model').disabled=true;$('save').disabled=true;$('modelStatus').textContent=backend?'モデル候補を取得中…':'バックエンドを選択してください。';
+ $('model').replaceChildren(option('','モデルを選択'));$('reasoning').replaceChildren(option('','指定しない'));let discovery=null;
+ try{if(backend)discovery=await api('xangi/models?backend='+encodeURIComponent(backend))}catch{}
+ if(token!==generation)return;
+ if(discovery){for(const m of discovery.models||[])if(typeof m.id==='string')$('model').append(option(m.id,(m.name||m.label||m.id)+(m.isDefault?'（既定）':'')));for(const effort of discovery.supportedEfforts||[])$('reasoning').append(option(effort,effort));$('modelStatus').textContent=(discovery.models||[]).length?'利用候補からモデルを選択してください。':'モデル候補がありません。接続先の設定を確認してください。'}
+ else if(backend)$('modelStatus').textContent='モデル候補を取得できません。xangiの起動・接続を確認して再取得してください。保存済みモデルか直接指定も使えます。';
+ $('model').append(option(custom,'モデルIDを直接指定…'));selected($('model'),model);selected($('reasoning'),reasoning);$('model').disabled=!backend;$('save').disabled=false;customFields();
+}
+async function loadConfig(){const config=currentConfig();renderBackends(config.backend||'');renderWorkspaces(config.workspaceId||'');$('instructions').value=config.instructions||'';$('modelCustom').value='';$('workspaceCustom').value='';const a=assignments.find(a=>a.role===$('role').value);$('source').textContent=$('scope').value==='global'?'共通設定':a?.source==='project'?'プロジェクト専用設定':a?.config?'共通設定を継承中':'未設定';$('inherit').disabled=$('scope').value==='global'||!$('project').value;await loadModels(config.backend||'',config.model||'',config.reasoning||'')}
+async function projectChanged(){const projectId=$('project').value;const rows=projectId?await api('projects/'+projectId+'/workers'):[];if(projectId!==$('project').value)return;assignments=rows;await loadConfig()}
+async function refresh(){settings=await api('settings');const selectedProject=$('project').value;$('project').replaceChildren(option('','プロジェクトを選択'));for(const p of await api('projects'))$('project').append(option(p.id,p.name));$('project').value=selectedProject;await projectChanged()}
+$('role').onchange=()=>guard(loadConfig);$('scope').onchange=()=>guard(loadConfig);$('project').onchange=()=>guard(projectChanged);
+$('backend').onchange=()=>guard(()=>loadModels($('backend').value));$('model').onchange=customFields;$('workspaceId').onchange=customFields;
+$('save').onclick=()=>guard(async()=>{const config={backend:$('backend').value,model:$('model').value===custom?$('modelCustom').value.trim():$('model').value};if(!config.backend||!config.model)throw Error('バックエンドとモデルを選択してください');const workspace=$('workspaceId').value===custom?$('workspaceCustom').value.trim():$('workspaceId').value;if(workspace)config.workspaceId=workspace;for(const key of ['reasoning','instructions'])if($(key).value.trim())config[key]=$(key).value.trim();if($('scope').value==='project'&&!$('project').value)throw Error('対象プロジェクトを選択してください');const path=$('scope').value==='global'?'defaults/'+$('role').value:'projects/'+$('project').value+'/workers/'+$('role').value;await api(path,'PUT',config);await refresh();notice('保存しました。')});
+$('inherit').onclick=()=>guard(async()=>{await api('projects/'+$('project').value+'/workers/'+$('role').value,'DELETE');await refresh()});
+$('discover').onclick=()=>guard(async()=>{const backend=$('backend').value;const model=$('model').value===custom?$('modelCustom').value.trim():$('model').value;const reasoning=$('reasoning').value;const workspace=$('workspaceId').value===custom?$('workspaceCustom').value.trim():$('workspaceId').value;const [b,w]=await Promise.all([api('xangi/backends'),api('xangi/workspaces').catch(()=>null)]);backendState=b;workspaceState=w;renderBackends(backend);renderWorkspaces(workspace);await loadModels(backend,model,reasoning)});
+guard(async()=>{const [s,b,w]=await Promise.all([api('settings'),api('xangi/backends'),api('xangi/workspaces').catch(()=>null)]);settings=s;backendState=b;workspaceState=w;for(const [id,label] of Object.entries(settings.roles))$('role').append(option(id,label));await refresh()});
+</script></html>

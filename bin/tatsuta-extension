@@ -1,0 +1,2 @@
+#!/usr/bin/env node
+import('../src/extension.ts').catch(error => { console.error(error.message); process.exitCode = 1; });

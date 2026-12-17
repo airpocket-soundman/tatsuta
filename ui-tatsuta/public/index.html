@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<title>Tatsuta Chat UI</title>
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#faf9f5" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1f1d1a" media="(prefers-color-scheme: dark)">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Tatsuta">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icons/favicon-64.png?v=2" type="image/png" sizes="64x64">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=3">
+<script src="/theme.js"></script>
+<script src="/viewport.js"></script>
+<link rel="stylesheet" href="/style.css">
+<script src="/markdown.js"></script>
+<script type="module" src="/app.js"></script>
+<script type="module" src="/pwa.js"></script>
+<script type="module" src="/google.js"></script>
+</head>
+<body>
+  <div id="listen-flash" aria-hidden="true"></div>
+<aside id="sidebar" aria-label="チャット一覧">
+  <div class="brand">Tatsuta <span>Chat</span></div>
+  <div id="context" title="">
+    <span id="context-label">コンテキスト —</span>
+    <progress id="context-bar" max="100" value="0" aria-label="コンテキスト使用量"></progress>
+  </div>
+  <button id="nav-main" class="thread" type="button" aria-current="page">💬 メインチャット</button>
+  <h2>作業スレッド（プロジェクト）</h2>
+  <nav id="threads"></nav>
+  <details id="models"><summary>モデル設定</summary><dl id="model-list"></dl></details>
+  <button id="open-reminders" class="thread" type="button">⏰ リマインダー</button>
+  <button id="open-memories" class="thread" type="button">🧠 記憶</button>
+  <button id="open-browser" class="thread" type="button">🌐 ブラウザ</button>
+  <button id="open-settings" class="thread" type="button">⚙ 設定</button>
+</aside>
+<div id="scrim" hidden></div>
+
+<div id="app">
+  <div id="notice" role="status" hidden><span></span><button type="button" aria-label="通知を閉じる">×</button></div>
+
+  <div id="due" role="alert" hidden></div>
+  <div id="proactive" role="status" aria-label="Tatsutaからのお知らせ" hidden></div>
+
+  <div id="stage">
+  <header>
+    <button id="menu" type="button" aria-label="チャット一覧を開く" aria-controls="sidebar" aria-expanded="false">☰</button>
+    <div id="companion" data-state="idle">
+      <div class="portrait">
+        <video class="avatar" data-clip="idle" data-loading width="112" height="112" autoplay loop muted playsinline disableremoteplayback aria-label="Tatsuta"></video>
+      </div>
+      <div><strong id="title">Tatsuta</strong><div id="status" role="status">接続しています…</div></div>
+    </div>
+    <div id="corner">
+    <div id="voice-ctl">
+    <button id="voice" type="button" aria-haspopup="menu" aria-expanded="false" aria-pressed="false" data-state="off" aria-label="音声モード：オフ（押すとモードを選択）" title="音声モード：押すと対話モード／ウェイクワードモードを選べます。オンの間にもう一度押すとオフになります。"><svg id="voice-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4"/></svg></button>
+    <div id="voice-menu" role="menu" hidden>
+      <button type="button" role="menuitem" data-mode="talk">対話モード<small>呼びかけ不要で常に聞き取り</small></button>
+      <button type="button" role="menuitem" data-mode="dialogue">ウェイクワードモード<small>「たつた」と呼びかけて入力</small></button>
+    </div>
+    </div>
+    </div>
+  </header>
+
+  <main id="scroller">
+    <div class="column">
+      <section id="empty" hidden>
+        <h1>今日は何を進めましょう？</h1>
+        <p>相談や依頼を、そのまま話しかけてください。</p>
+      </section>
+      <div id="messages" role="log" aria-label="会話"></div>
+      <div id="thread-view" hidden></div>
+    </div>
+  </main>
+  </div>
+
+  <div id="install" hidden><span id="install-text"></span><button id="install-add" type="button">追加</button><button id="install-close" type="button" aria-label="案内を閉じる">×</button></div>
+
+  <footer>
+    <div class="column">
+      <section id="queue" aria-label="待機メッセージ" hidden></section>
+      <div id="error" role="alert"></div>
+      <form id="composer">
+        <div id="previews" aria-live="polite"></div>
+        <button id="attach" type="button" aria-label="ファイルを添付">＋</button>
+        <input id="files" type="file" multiple hidden>
+        <textarea id="message" rows="1" maxlength="20000" placeholder="メッセージを入力" aria-label="メッセージ"></textarea>
+        <button id="mic" type="button" aria-label="音声入力" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg></button>
+        <button id="send" type="submit" aria-label="送信">↑</button>
+      </form>
+      <div id="mic-note" role="status" hidden></div>
+      <button id="tts-stop" type="button" hidden>■ 読み上げを止める</button>
+      <div id="dialogue-note" role="status" hidden></div>
+      <div id="talk-note" role="status" hidden></div>
+      <div id="dialogue-debug" hidden></div>
+      <div id="listen-live" role="status" aria-live="polite" hidden></div>
+      <div id="listen-confirm" hidden><span id="listen-count"></span><button id="listen-send" type="button">今すぐ送信</button><button id="listen-cancel" type="button">キャンセル</button></div>
+    </div>
+  </footer>
+</div>
+
+<div id="browser-float" role="button" tabindex="0" aria-label="ブラウザを拡大" hidden><div id="browser-float-label">ブラウザ（クリックで拡大）</div><img id="browser-float-image" alt="共有ブラウザの小窓"></div>
+
+<dialog id="browser-panel" aria-labelledby="browser-title">
+  <div class="dialog-head"><h2 id="browser-title">共有ブラウザ</h2><button id="bp-toggle" type="button">操作する</button><button id="bp-close" type="button" aria-label="小窓に戻す" title="小窓に戻す">×</button></div>
+  <div id="bp-error" role="alert"></div>
+  <form id="bp-nav" class="bp-toolbar"><button id="bp-back" type="button" aria-label="戻る">←</button><button id="bp-forward" type="button" aria-label="進む">→</button><button id="bp-reload" type="button" aria-label="再読込">⟳</button><input id="bp-url" type="text" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="URL または検索語" aria-label="移動先URL"><button id="bp-go" type="submit">移動</button></form>
+  <div id="bp-stage"><img id="bp-image" tabindex="0" alt="共有ブラウザの画面" hidden><div id="bp-blank" hidden>ページがまだ開かれていません。<br>右上の「操作する」を押してから、<br>上の欄にURLを入力して「移動」を押してください。</div><div id="bp-pointer-user" class="bp-pointer bp-dot" hidden aria-hidden="true"></div><div id="bp-pointer-agent" class="bp-pointer" hidden>Tatsuta</div></div>
+  <div id="bp-scroll" class="bp-toolbar"><button id="bp-up" type="button">↑ 上へ</button><button id="bp-down" type="button">↓ 下へ</button></div>
+</dialog>
+
+<dialog id="reminders" aria-labelledby="reminders-title">
+  <form method="dialog" class="dialog-head"><h2 id="reminders-title">リマインダー</h2><button aria-label="リマインダーを閉じる">×</button></form>
+  <section>
+    <ul id="reminder-list"></ul>
+    <p id="reminder-status" class="state" role="status"></p>
+    <p class="state">登録はメインチャットで「明日9時に〇〇を教えて」のように依頼してください。</p>
+  </section>
+  <section>
+    <label class="check"><input id="reminder-notify" type="checkbox">期限が来たら端末に通知する</label>
+    <p id="reminder-notify-status" class="state"></p>
+  </section>
+</dialog>
+
+<dialog id="memories" aria-labelledby="memories-title">
+  <form method="dialog" class="dialog-head"><h2 id="memories-title">記憶</h2><button aria-label="記憶を閉じる">×</button></form>
+  <section>
+    <input id="memory-query" type="search" placeholder="記憶を絞り込む" aria-label="記憶を絞り込む">
+    <ul id="memory-list"></ul>
+    <p id="memory-status" class="state" role="status"></p>
+    <p class="state">会話から自動で抽出します。削除すると今後の返信に使いません。元の会話の記録は残ります。</p>
+  </section>
+</dialog>
+
+<dialog id="settings"aria-labelledby="settings-title">
+  <form method="dialog" class="dialog-head"><h2 id="settings-title">設定</h2><button aria-label="設定を閉じる">×</button></form>
+  <section>
+    <h3>モデル（メイン）</h3>
+    <label>バックエンド<select id="backend"></select></label>
+    <label>モデル<select id="model"></select></label>
+    <label>reasoning（推論の強さ）<select id="reasoning"></select></label>
+    <label>作業場所<select id="workspace"></select></label>
+    <p id="model-status" class="state" role="status"></p>
+    <button id="model-save" type="button">モデル設定を保存</button>
+  </section>
+  <section>
+    <h3>利用状況</h3>
+    <dl id="usage"></dl>
+    <p class="state">利用枠はxangiがログインしているアカウントの値です（非公式API・Codexの利用記録を使用し、最大3分ほど前の値を表示）。Codexは最後に使った時点の値です。送信件数はこのチャットの参考値です。</p>
+  </section>
+  <section id="google">
+    <h3>Google連携（Gmail・カレンダー）</h3>
+    <p id="google-status" class="state" role="status"></p>
+    <details id="google-setup">
+      <summary>OAuthクライアントの設定（初回のみ）</summary>
+      <p class="state">Google Cloudで作成した「デスクトップアプリ」のOAuthクライアントを入力します。手順はGOOGLE-CONNECTORS.mdを参照してください。</p>
+      <label>ダウンロードしたJSONから読み込む<input id="google-json" type="file" accept=".json,application/json"></label>
+      <label>クライアントID<input id="google-client-id" type="text" autocomplete="off" spellcheck="false"></label>
+      <label>クライアントシークレット<input id="google-client-secret" type="password" autocomplete="off"></label>
+      <button id="google-client-save" type="button">保存</button>
+    </details>
+    <label id="google-access-row" class="check"><input id="google-write" type="checkbox">Gmailの下書き作成と予定の登録も許可する</label>
+    <div class="times"><button id="google-connect" type="button">Googleに接続</button><button id="google-disconnect" type="button" hidden>接続を解除</button></div>
+    <div id="google-paste" hidden>
+      <p class="state">許可後に「このサイトにアクセスできません」と表示された場合は、そのページのアドレス全体をここに貼り付けてください。</p>
+      <label>移動先のURL<input id="google-url" type="password" autocomplete="off"></label>
+      <button id="google-complete" type="button">接続を完了</button>
+    </div>
+  </section>
+  <section id="avatar-section">
+    <h3>アバター</h3>
+    <fieldset id="avatar-fields">
+      <label>使うアバター<select id="avatar-select"><option value="default">Tatsuta（標準）</option></select></label>
+      <div id="avatar-edit" hidden>
+        <label>一覧での名前<input id="avatar-rename" type="text" maxlength="30" autocomplete="off"></label>
+        <ul id="avatar-scenes"></ul>
+        <label class="check"><input id="avatar-bust" type="checkbox">待機の動画は上半身を拡大して表示</label>
+        <button id="avatar-delete" type="button">このアバターを削除</button>
+      </div>
+      <label>新しいアバターを追加<span class="times"><input id="avatar-new" type="text" maxlength="30" autocomplete="off" placeholder="名前"><button id="avatar-add" type="button">追加</button></span></label>
+    </fieldset>
+    <p id="avatar-status" class="state" role="status"></p>
+    <p class="state">動画は正方形のMP4（H.264）を推奨、1本20MBまで。未登録の場面は別の場面の動画で代用します。追加したアバターは全端末で共有し、どれを使うかはこのブラウザに保存します。</p>
+  </section>
+  <section>
+    <h3>表示</h3>
+    <label>テーマ<select id="theme"><option value="auto">端末の設定に合わせる</option><option value="light">ライト</option><option value="dark">ダーク</option></select></label>
+    <label>アバターの名前<input id="pref-name" type="text" maxlength="30" autocomplete="off" placeholder="Tatsuta"></label>
+    <label class="check"><input id="pref-avatar" type="checkbox">アバターを表示</label>
+    <label class="check"><input id="pref-tts" type="checkbox">返信を音声で読み上げる（ウェイクワード入力・会話モードがオンのときは常に読み上げます）</label>
+    <label>読み上げの声<select id="tts-voice"></select></label>
+    <label>読み上げの速さ<select id="tts-rate"><option value="0.8">ゆっくり</option><option value="1">ふつう</option><option value="1.25">少し速い</option><option value="1.5">速い</option></select></label>
+    <div class="times"><button id="tts-test" type="button">試し聞き</button></div>
+    <p id="tts-status" class="state" role="status"></p>
+    <p class="state">読み上げはブラウザ内蔵の音声合成を使います（端末によっては提供元のサービスを使う声があります）。読み上げ中は対話モードの聞き取りを止めます。</p>
+    <label class="check"><input id="pref-context" type="checkbox">コンテキスト予算を表示</label>
+  </section>
+  <section>
+    <h3>音声モード（2種類・どちらか一方）</h3>
+    <p class="state"><strong>会話モード</strong>（右上「会話」）：呼びかけ不要で常にマイクを聞き、話し終えたら自動で送信し、返事を読み上げます。読み上げ中に話しかけると読み上げが止まってそのまま聞き取ります。返事を待つ間も話しかけられ、続けて話した内容は1つのメッセージにまとめます。</p>
+    <p class="state"><strong>ウェイクワード入力モード</strong>（右上「ウェイクワード」）：「たつた」と呼ぶと音声入力を始め、文末の言い回しと直前の返信（質問かどうか）から話し終わりを判定し、通常のチャットとして送信します。「たつた」だけを言い、「聞き取り中」と出てから話してください。呼びかけの語は固定です。</p>
+    <p class="state">どちらもオンの間はマイクを使い続け、電池を消費します。ブラウザのマイクの許可が必要です。ウェイクワードの待ち受け音声はこのブラウザ内で処理し外部へ送りません。聞き取りの音声認識は、マイクボタンと同じくブラウザ提供元（Google、Appleなど）のサービスへ送られる場合があります。会話モードの割り込み検出は音量だけを見て、音声は保存・送信しません。</p>
+    <p class="state">ウェイクワードは初回に認識モデル（約52MB）を読み込み、このブラウザに保存します。画面を離れるとオフになり、再読み込みしても自動ではオンになりません。スピーカーで読み上げるとき、割り込みはイヤホン併用か、エコー除去のある端末のほうが確実です。</p>
+  </section>
+  <section>
+    <h3>通知</h3>
+    <label class="check"><input id="notify" type="checkbox">返信の通知</label>
+    <p id="notify-status" class="state"></p>
+    <label class="check"><input id="pref-proactive" type="checkbox">Tatsutaからのお知らせも通知</label>
+    <p class="state">返信や作業の停止、利用枠の残り、今日のまとめを知らせます。画面内の表示はこの設定に関係なく出ます。</p>
+    <h3>先回りの提案</h3>
+    <label class="check"><input id="sg-enabled" type="checkbox">定期的に状況を見て、次の一手を提案する</label>
+    <p class="state">会話・予定・プロジェクト・利用枠を見て、モデルが最大3件を提案し、画面上部に表示します。前回から状況が変わっていないときはモデルを呼びません（呼ぶと利用枠を少し使います）。</p>
+    <div class="times"><label for="sg-interval">確認の間隔</label>
+      <select id="sg-interval" aria-label="提案を確認する間隔"><option value="30">30分</option><option value="60">1時間</option><option value="180">3時間</option><option value="360">6時間</option><option value="720">12時間</option><option value="1440">24時間</option></select></div>
+    <label class="check"><input id="sg-quiet" type="checkbox">静かな時間帯は提案を作らない</label>
+    <div class="times"><input id="sg-quiet-from" type="time" aria-label="提案を止める時間の開始">〜<input id="sg-quiet-to" type="time" aria-label="提案を止める時間の終了"></div>
+    <div class="times"><button id="sg-now" type="button">今すぐ確認</button></div>
+    <p id="sg-status" class="state"></p>
+    <h3>端末通知</h3>
+    <label class="check"><input id="pref-quiet" type="checkbox">静かな時間帯は通知しない</label>
+    <div class="times"><input id="quiet-from" type="time" aria-label="静かな時間の開始">〜<input id="quiet-to" type="time" aria-label="静かな時間の終了"></div>
+    <p id="pref-status" class="state">表示と通知の設定は、このブラウザに保存します。</p>
+  </section>
+</dialog>
+</body>
+</html>

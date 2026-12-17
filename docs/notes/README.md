@@ -1,0 +1,13 @@
+# 開発記録
+
+実装時点の調査・設計判断・確認結果の記録です。当時の状況を書いたもので、現在の仕様と異なる場合があります。現在の使い方は[README](../../README.md)から参照してください。
+
+- [PARITY](PARITY.md)
+- [DEDUP](DEDUP.md)
+- [AVATAR](AVATAR.md)
+- [GOOGLE-CONNECTORS](GOOGLE-CONNECTORS.md)
+- [MEMORY-EXTRACTION](MEMORY-EXTRACTION.md)
+- [PROACTIVE](PROACTIVE.md)
+- [REMINDERS](REMINDERS.md)
+- [USAGE](USAGE.md)
+- [COMPACTION-IMPLEMENTATION](COMPACTION-IMPLEMENTATION.md)

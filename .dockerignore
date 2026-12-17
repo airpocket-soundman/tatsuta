@@ -1,0 +1,11 @@
+.git
+node_modules
+data
+.env
+.env.*
+test
+*.sqlite
+*.sqlite-*
+*.tar.gz
+.tatsuta
+workspace

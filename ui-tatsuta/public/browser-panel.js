@@ -1,0 +1,174 @@
+// Overlay for the shared xangi-browser: shows its screen inside Tatsuta and lets the person take
+// the controls (operate it themselves) or hand them back. All calls go to /api/browser/*, which
+// Tatsuta forwards to the extension's user API; ownership rules stay in xangi.
+export function setupBrowserPanel() {
+  const $ = id => document.getElementById(id);
+  const dialog = $('browser-panel');
+  let state = null, polling = false, busy = false, connected = false, timer = null;
+  let queue = Promise.resolve(), queued = 0, userPointer = null, pointerPending = null, pointerTimer = null, pointerSending = false, pointerTask = Promise.resolve();
+
+  async function request(path = '', body) {
+    const response = await fetch('/api/browser' + path, {
+      method: body === undefined ? 'GET' : 'POST',
+      headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: AbortSignal.timeout(25_000),
+    });
+    if (response.status === 401) location.assign('/login');
+    const data = await response.json();
+    if (!response.ok) throw Error(data?.error || 'ブラウザに接続できません');
+    return data;
+  }
+  const error = e => { $('bp-error').textContent = e.message; };
+  const identity = () => {
+    if (!connected || !state) throw Error('ブラウザへ接続してください');
+    return { id: state.id, version: state.version, tabId: state.activeTabId };
+  };
+  // The small window needs a picture too, so only skip it while nothing is running.
+  const readState = () => request(dialog.open || state ? '' : '?image=false');
+  const W = () => state?.width || 1280, H = () => state?.height || 800;
+  // A phone gets a phone-sized page; the extension applies it when it opens or resizes the browser.
+  const viewportRequest = () => matchMedia('(max-width:700px)').matches ? { viewport: { mobile: true, width: 390, height: 780 } } : {};
+  let sized = null;
+  // Also applies to a browser the agent opened: the phone's first sight of it must already be phone-sized.
+  function ensureSized() {
+    const want = viewportRequest();
+    if (want.viewport && state && !busy && sized !== state.id && state.width !== want.viewport.width) { sized = state.id; run(() => request('/open', want)); }
+  }
+
+  function renderPointers() {
+    for (const actor of ['user', 'agent']) {
+      const marker = $('bp-pointer-' + actor);
+      const point = actor === 'user' ? (userPointer || state?.pointers?.user) : state?.pointers?.agent;
+      marker.hidden = !state || !point || $('bp-image').hidden;
+      if (point) { marker.style.left = (point.x / W() * 100) + '%'; marker.style.top = (point.y / H() * 100) + '%'; }
+    }
+  }
+
+  // Small in-chat window: live screen while the browser runs and the full panel is closed.
+  function renderFloat(next) {
+    const f = float;
+    f.hidden = !next || dialog.open;
+    if (next && !f.hidden) place(false);
+    if (next?.image && !dialog.open) $('browser-float-image').src = 'data:image/jpeg;base64,' + next.image;
+    else if (!next) $('browser-float-image').removeAttribute('src');
+    $('browser-float-label').textContent = (next?.owner === 'user' ? '手動操作中' : 'Tatsutaが操作中') + '（クリックで拡大）';
+  }
+  // The small window sits inside Tatsuta's latest reply, so it scrolls away with the conversation.
+  // Messages are re-rendered (nodes replaced), so re-attach it to its anchor after every render.
+  const float = $('browser-float');   // keep the element: a replaced turn node takes it out of the document
+  let anchor = null;
+  const turnNodes = () => [...document.querySelectorAll('#messages>.turn[data-turn]')];
+  function place(reanchor) {
+    const f = float;
+    if (reanchor || !anchor) anchor = turnNodes().pop()?.dataset.turn ?? null;
+    const turn = anchor && turnNodes().find(n => n.dataset.turn === anchor);
+    const host = turn?.querySelector('.reply') ?? $('messages');
+    if (f.parentNode !== host || host.lastElementChild !== f) host.append(f);
+  }
+  document.addEventListener('tatsuta:messages-rendered', () => place(false));
+  const expand = () => {
+    if (!dialog.open) dialog.showModal();
+    renderFloat(state); poll(); clearInterval(timer); timer = setInterval(poll, 1200);
+    // On a phone, ask the extension for a mobile-sized page (once per browser session).
+    ensureSized();
+  };
+
+  function render(next) {
+    if (next && state && next.id === state.id && next.version < state.version) return;
+    if (state?.id !== next?.id || state?.activeTabId !== next?.activeTabId) { userPointer = null; pointerPending = null; }
+    if (state?.version !== next?.version) pointerPending = null;
+    state = next; connected = true;
+    queueMicrotask(ensureSized);
+    const active = !!next, own = active && next.owner === 'user';
+    $('bp-toggle').textContent = own ? 'Tatsutaに渡す' : '操作する';
+    $('bp-toggle').disabled = !active || busy;
+    for (const id of ['bp-back', 'bp-forward', 'bp-reload', 'bp-go', 'bp-up', 'bp-down']) $(id).disabled = !own || busy;
+    if (document.activeElement !== $('bp-url')) $('bp-url').value = next?.url && next.url !== 'about:blank' ? next.url : '';
+    $('bp-url').placeholder = own ? 'URL または検索語' : 'URL（操作するを押すと入力可）';
+    $('bp-blank').hidden = !active || !(next.url === 'about:blank' || !next.url);
+    renderFloat(next);
+    if (next?.image && dialog.open) { $('bp-image').src = 'data:image/jpeg;base64,' + next.image; $('bp-image').hidden = false; }
+    else { $('bp-image').hidden = true; $('bp-image').removeAttribute('src'); }
+    renderPointers();
+  }
+
+  async function poll() {
+    if (polling || busy) return;
+    polling = true;
+    try { render(await readState()); $('bp-error').textContent = ''; }
+    catch (e) { connected = false; error(e); }
+    finally { polling = false; }
+  }
+
+  function run(fn) {
+    queued++; busy = true;
+    const work = queue.then(async () => {
+      clearTimeout(pointerTimer); pointerTimer = null; await pointerTask;
+      const last = pointerPending; pointerPending = null;
+      if (last && last.id === state?.id && last.version === state?.version) await request('/pointer', last).catch(() => {});
+      try { await fn(); $('bp-error').textContent = ''; } catch (e) { error(e); }
+      finally {
+        queued--; busy = queued > 0;
+        try { render(await readState()); if (pointerPending && !busy && !pointerTimer) pointerTimer = setTimeout(flushPointer, 80); }
+        catch (e) { connected = false; error(e); }
+      }
+    });
+    queue = work.catch(error); return work;
+  }
+  const action = args => { try { const captured = { ...identity(), ...args }; return run(() => request('/action', captured)); } catch (e) { error(e); } };
+
+  async function flushPointer() {
+    pointerTimer = null;
+    if (busy || pointerSending || !pointerPending) return;
+    const captured = pointerPending; pointerPending = null; pointerSending = true;
+    pointerTask = request('/pointer', captured).catch(() => {});
+    await pointerTask; pointerSending = false;
+    if (pointerPending && !busy) pointerTimer = setTimeout(flushPointer, 80);
+  }
+  const pointAt = e => {
+    const r = $('bp-image').getBoundingClientRect();
+    return { x: Math.min(W() - 1, Math.max(0, (e.clientX - r.left) / r.width * W())), y: Math.min(H() - 1, Math.max(0, (e.clientY - r.top) / r.height * H())) };
+  };
+  $('bp-image').onpointermove = e => {
+    if (!connected || !state) return;
+    userPointer = pointAt(e); renderPointers(); pointerPending = { ...identity(), ...userPointer };
+    if (!pointerTimer && !pointerSending) pointerTimer = setTimeout(flushPointer, 80);
+  };
+  $('bp-image').onclick = e => { if (!state || state.owner !== 'user') return; userPointer = pointAt(e); renderPointers(); action({ action: 'click', ...userPointer }); };
+  $('bp-image').onkeydown = e => {
+    if (!state || state.owner !== 'user' || e.isComposing) return;
+    const key = (e.ctrlKey || e.metaKey) && e.key === 'a' ? 'ControlOrMeta+a' : e.key;
+    if (['Enter', 'Tab', 'Backspace', 'Delete', 'Escape', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'ControlOrMeta+a'].includes(key)) { e.preventDefault(); e.stopPropagation(); action({ action: 'key', key }); }
+    else if (key.length === 1 && !e.ctrlKey && !e.metaKey) { e.preventDefault(); action({ action: 'type', text: key }); }
+  };
+
+  // Navigation: a bare word is searched, anything URL-like is opened.
+  const toUrl = text => {
+    const t = text.trim();
+    if (!t) return '';
+    if (/^[a-z][a-z0-9+.-]*:\/\//i.test(t)) return t;
+    if (!/\s/.test(t) && /^[^\s/]+\.[a-z]{2,}(?::\d+)?([/?#].*)?$/i.test(t)) return 'https://' + t;
+    return 'https://www.google.com/search?q=' + encodeURIComponent(t);
+  };
+  $('bp-nav').onsubmit = e => { e.preventDefault(); const url = toUrl($('bp-url').value); if (url) { $('bp-url').blur(); action({ action: 'navigate', url }); } };
+  for (const name of ['back', 'forward', 'reload']) $('bp-' + name).onclick = () => action({ action: name });
+  $('bp-up').onclick = () => action({ action: 'scroll', y: -500 });
+  $('bp-down').onclick = () => action({ action: 'scroll', y: 500 });
+
+  $('bp-toggle').onclick = () => { try { const owner = state?.owner === 'user' ? 'agent' : 'user'; run(() => request('/control', { ...identity(), owner })); } catch (e) { error(e); } };
+
+  const stop = () => { clearInterval(timer); timer = null; render(state); };
+  $('bp-close').onclick = () => dialog.close();
+  dialog.addEventListener('close', stop);
+  $('browser-float').onclick = expand;
+  $('browser-float').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); expand(); } };
+  $('open-browser').addEventListener('click', () => {
+    // Nothing running yet: start one (phone-sized on a phone) so there is something to show.
+    place(true);
+    if (!state) run(() => request('/open', viewportRequest())).then(expand); else expand();
+  });
+  // Keep the small window live while the browser runs; poll slowly when there is nothing to show.
+  setInterval(() => { if (!dialog.open && !document.hidden) poll(); }, 2000);
+  poll();
+}

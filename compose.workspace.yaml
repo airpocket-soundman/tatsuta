@@ -1,0 +1,11 @@
+# Optional: clone into the same persistent workspace visible to xangi.
+services:
+  wrapper:
+    environment:
+      REPOSITORY_ROOT: /workspace/github
+    volumes:
+      - type: bind
+        source: ${TATSUTA_WORKSPACE_PATH:-./workspace}
+        target: /workspace
+        bind:
+          create_host_path: false

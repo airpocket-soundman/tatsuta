@@ -1,0 +1,61 @@
+# Add this file to the same Compose project as xangi.
+# The xangi service must be reachable as `xangi` on the default network.
+services:
+  wrapper:
+    build:
+      context: ${WRAPPER_SOURCE:-../xangi-agentic-wrapper}
+    restart: unless-stopped
+    init: true
+    # Also starts the Google connector when only `wrapper` is named.
+    depends_on: [google]
+    networks: [default, google]
+    environment:
+      MAIN_CONTEXT_BUDGET_TOKENS: ${MAIN_CONTEXT_BUDGET_TOKENS:-100000}
+      REMINDER_TIMEZONE: ${REMINDER_TIMEZONE:-Asia/Tokyo}
+      MEMORY_EXTRACTION: ${MEMORY_EXTRACTION:-on}
+      MEMORY_EXTRACTION_BACKEND: ${MEMORY_EXTRACTION_BACKEND:-}
+      MEMORY_EXTRACTION_MODEL: ${MEMORY_EXTRACTION_MODEL:-}
+      XANGI_URL: ${XANGI_URL:-http://xangi:18888}
+      TATSUTA_AUTH_TOKEN: ${TATSUTA_AUTH_TOKEN:-}
+      XANGI_SCHEDULE_TIMEZONE: ${XANGI_SCHEDULE_TIMEZONE:-UTC}
+      GOOGLE_URL: http://google:3091
+      PROACTIVE: ${PROACTIVE:-on}
+      PROACTIVE_DIGEST_TIME: ${PROACTIVE_DIGEST_TIME:-09:00}
+      PROACTIVE_BACKEND: ${PROACTIVE_BACKEND:-}
+      PROACTIVE_MODEL: ${PROACTIVE_MODEL:-}
+      GITHUB_TOKEN: ${TATSUTA_GITHUB_TOKEN:-}
+      GITHUB_OWNER: ${TATSUTA_GITHUB_OWNER:-}
+      GITHUB_OWNER_TYPE: ${TATSUTA_GITHUB_OWNER_TYPE:-user}
+    ports:
+      - "${WRAPPER_BIND_ADDRESS:-127.0.0.1}:3080:3080"
+    volumes:
+      - wrapper-data:/app/data
+    stop_grace_period: 15s
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3080/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+  # Gmail / Google Calendar. Only this service mounts the OAuth token volume; no published port.
+  google:
+    build:
+      context: ${WRAPPER_SOURCE:-../xangi-agentic-wrapper}
+    command: ["node", "src/google.ts"]
+    # The connector trusts its caller, so only the wrapper shares a network with it (not xangi or its agents).
+    networks: [google]
+    environment:
+      PORT: 3091
+      GOOGLE_DATA_DIR: /app/data/google
+      GOOGLE_CLIENT_ID: ${TATSUTA_GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${TATSUTA_GOOGLE_CLIENT_SECRET:-}
+      GOOGLE_TOKEN_KEY: ${TATSUTA_GOOGLE_TOKEN_KEY:-}
+    restart: unless-stopped
+    init: true
+    volumes:
+      - google-data:/app/data
+networks:
+  google:
+volumes:
+  google-data:
+  wrapper-data:

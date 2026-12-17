@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 2,
+  "id": "tatsuta",
+  "displayName": "Tatsuta",
+  "description": "プロジェクトの委任管理、長期記憶、共有ブラウザとターミナル",
+  "version": "0.1.0",
+  "entrypoint": "bin/tatsuta-extension",
+  "runtime": {
+    "kind": "managed-http"
+  },
+  "permissions": [
+    "workspace/.tatsutaへSQLite DBを保存",
+    "xangi Web Chat APIへ接続",
+    "xangiの共有ブラウザを通じてWebサイトを操作",
+    "共有ターミナルでコマンドを実行",
+    "設定されたGitHub認証でリポジトリを操作"
+  ],
+  "setup": {
+    "instructions": "XANGI_SETUP.md"
+  },
+  "ui": {
+    "capability": "tatsuta.workspace",
+    "path": "/"
+  },
+  "capabilities": [
+    {
+      "id": "tatsuta.workspace",
+      "protocol": "http",
+      "healthPath": "/health"
+    }
+  ]
+}
