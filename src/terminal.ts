@@ -5,6 +5,7 @@ type Owner = 'user' | 'agent';
 type Session = {id:string;title:string; owner:Owner; version:number; pty:IPty; output:string; revision:number; exited:boolean; reason:string; seen:number;end:number;agentCursor:number;windowStart:number;windowBytes:number;exit:Promise<void>};
 
 /** Independent PTY tabs; agent work does not require a visible viewer. */
+const PRESENT_TTL_MS=10*60_000;
 export class SharedTerminal {
   private sessions=new Map<string,Session>();
   private agentId?:string;
@@ -13,7 +14,18 @@ export class SharedTerminal {
   private sequence=0;
   private current(actor:Owner,id?:string){return id?this.get(id):this.sessions.get((actor==='agent'?this.agentId:this.userId)??'');}
   list(actor:Owner='agent'){
-    return {tabs:[...this.sessions.values()].map(s=>({id:s.id,title:s.title,owner:s.owner,version:s.version,exited:s.exited,reason:s.reason})),selectedId:actor==='agent'?this.agentId:this.userId,...(actor==='user'&&this.presentation?{presentation:{...this.presentation,ageMs:Date.now()-this.presentation.at}}: {})};
+    return {tabs:[...this.sessions.values()].map(s=>({id:s.id,title:s.title,owner:s.owner,version:s.version,exited:s.exited,reason:s.reason})),selectedId:actor==='agent'?this.agentId:this.userId,...(actor==='user'?{presentation:this.pending()}: {})};
+  }
+  // A show request is delivered once: the first screen that opens it acknowledges it, and one
+  // nobody saw within PRESENT_TTL_MS lapses (the tab itself stays and is listed as usual).
+  private pending(){
+    if(this.presentation&&Date.now()-this.presentation.at>PRESENT_TTL_MS)this.presentation=undefined;
+    if(!this.presentation)return undefined;
+    const {at,...rest}=this.presentation;return rest;
+  }
+  presented(requestId:unknown){
+    if(typeof requestId==='string'&&this.presentation?.requestId===requestId)this.presentation=undefined;
+    return {ok:true};
   }
   select(actor:Owner,id:string){const s=this.get(id);if(actor==='agent'&&s.owner!=='agent')throw Error('ユーザーからの操作権限の返却を待ってください');if(actor==='user')this.userId=id;else this.agentId=id;return this.view(actor,id);}
   show(id:string,version:number,reason=''){

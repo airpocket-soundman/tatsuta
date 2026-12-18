@@ -41,6 +41,9 @@ test('terminal tabs stay hidden for work, show on request, and show a new privat
     await page.locator('#tp-hide').click();
     // A metadata poll after dismissal must not reopen the same presentation.
     await page.waitForTimeout(1300);assert.equal(await page.locator('#terminal-panel').isVisible(),false);
+    // The request was delivered: a reload or another screen does not show it again.
+    assert.equal(app.terminal.list('user').presentation,undefined);
+    await page.reload();await page.waitForTimeout(1500);assert.equal(await page.locator('#terminal-panel').isVisible(),false);
     await tool('terminal_show',{id:one.id,version:one.version});
     await page.locator('#terminal-panel').waitFor({state:'visible'});
     await page.waitForFunction(()=>document.querySelector('#tp-status')!.textContent!.includes('作業1'));

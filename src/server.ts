@@ -126,6 +126,7 @@ export function createApp(dbPath: string, xangiUrl: string, options: {avatarDir?
       }
       if(url.pathname==='/api/terminal/tabs'&&req.method==='GET')return send(200,terminal.list('user'));
       if(url.pathname==='/api/terminal/select'&&req.method==='POST')return send(200,terminal.select('user',body.id));
+      if(url.pathname==='/api/terminal/presented'&&req.method==='POST')return send(200,terminal.presented(body.requestId));
       if(url.pathname==='/api/terminal'&&req.method==='GET'){
         const state=terminal.view('user',url.searchParams.get('tabId')||undefined);
         if(url.searchParams.has('cursor'))return send(200,terminal.read(state?.id===url.searchParams.get('id')&&String(state?.version)===url.searchParams.get('version')?Number(url.searchParams.get('cursor')):0,'user',state?.id));

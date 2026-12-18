@@ -14,7 +14,8 @@ function load(path) {
   });
 }
 
-export function setupTerminalPanel({ presented = sessionStorage.getItem('tatsuta:terminal-presentation') } = {}) {
+export function setupTerminalPanel() {
+  let presented = null;
   const $ = id => document.getElementById(id);
   const dialog = $('terminal-panel');
   let term = null, fit = null, ready = null;
@@ -107,24 +108,16 @@ export function setupTerminalPanel({ presented = sessionStorage.getItem('tatsuta
     }));
   }
 
-  let firstPoll = true;
-  const STALE_MS = 60_000;
   async function poll() {
     if (polling) return;
     polling = true;
     try {
       const metadata = await request('/tabs');
       const presentation = metadata.presentation;
-      // A request older than this page (made while no screen was open) does not pop the overlay
-      // open on every later visit; the tab count on the menu button still shows it.
-      if (presentation && presentation.requestId !== presented && firstPoll && presentation.ageMs > STALE_MS) {
-        presented = presentation.requestId;
-        sessionStorage.setItem('tatsuta:terminal-presentation', presented);
-      }
-      firstPoll = false;
+      // Tatsuta asked to show a tab: open it once and tell the server, so no screen shows it again.
       if (presentation && presentation.requestId !== presented) {
         presented = presentation.requestId;
-        sessionStorage.setItem('tatsuta:terminal-presentation', presented);
+        request('/presented', { requestId: presented }).catch(() => {});
         selectedId = presentation.id;
         polling = false;
         return open();
