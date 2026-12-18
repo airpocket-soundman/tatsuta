@@ -38,7 +38,6 @@ xangi拡張としての登録は[XANGI_SETUP.md](XANGI_SETUP.md)、Docker Compos
 - [サーバー配備](docs/deployment.md)、[xangi拡張の登録](XANGI_SETUP.md)
 - [アバター](docs/avatars.md)、[共有ブラウザのエンジン](docs/browser-engine.md)、[Gmail・カレンダー連携](docs/google.md)
 - 内部仕様：[実行時の挙動](docs/running.md)、[メインエージェント](docs/main-agent.md)、[役割別ワーカー](docs/role-workers.md)
-- 設計時の資料：[システム仕様](docs/specification.md)、[開発計画](docs/development-plan.md)、[拡張化の仕様](docs/extension-migration.md)、[関連プロジェクト](docs/related-projects.md)
 
 ## セキュリティ上の注意
 
