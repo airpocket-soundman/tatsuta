@@ -18,7 +18,7 @@ type Binary = [URL, string, Record<string, string>?];
 const at = (path: string) => new URL('../' + path, import.meta.url);
 const immutable = { 'Cache-Control': 'public, max-age=31536000, immutable' };
 const binaries: Record<string, Binary> = {
-  // Optional animations (not bundled; see docs/ui/ASSETS.md). Without them the still image is shown.
+  // Optional animations (not bundled; see docs/avatars.md). Without them the still image is shown.
   ...Object.fromEntries(['pc', 'making', 'celebrate'].map(name => [`/media/tatsuta-${name}.mp4`, [at(`public/media/tatsuta-${name}.mp4`), 'video/mp4']])),
   // The idle source does not end where it starts, so the forward-and-back version is played to loop without a cut.
   '/media/tatsuta-idle.mp4': [at('public/media/tatsuta-idle-loop.mp4'), 'video/mp4'],

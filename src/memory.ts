@@ -1,4 +1,4 @@
-// Long-term memory: structured facts extracted from finished chat turns. See docs/notes/MEMORY-EXTRACTION.md.
+// Long-term memory: structured facts extracted from finished chat turns.
 import type { Management } from './management.ts';
 import type { XangiClient } from './executor.ts';
 import type { ModelConfig } from './workers.ts';

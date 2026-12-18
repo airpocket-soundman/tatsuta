@@ -39,7 +39,7 @@ test('serves the PWA files and video ranges locally', async t => {
   assert.equal(manifest.name, 'Tatsuta');
   assert.equal(manifest.display, 'standalone');
   for (const path of ['/sw.js', '/pwa.js', '/companion.js', '/mic.js', '/theme.js', '/settings.js']) assert.equal((await fetch(base + path)).status, 200);
-  // The still avatar is bundled; the videos are optional (assets/README.md).
+  // The still avatar is bundled; the videos are optional (docs/avatars.md).
   assert.equal((await fetch(`${base}/media/tatsuta-avatar.jpg`)).status, 200);
   for (const name of ['idle', 'pc', 'making', 'celebrate']) {
     const part = await fetch(`${base}/media/tatsuta-${name}.mp4`, { headers: { range: 'bytes=0-1' } });

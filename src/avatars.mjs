@@ -1,5 +1,5 @@
 // Avatars the user adds. One directory per avatar: <dir>/<id>/{avatar.json, idle.mp4, ..., poster.jpg}.
-// Only the file names below are ever read or written. See ../docs/notes/AVATAR.md.
+// Only the file names below are ever read or written. See ../docs/avatars.md.
 import { randomBytes } from 'node:crypto';
 import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';

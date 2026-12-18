@@ -21,5 +21,5 @@ workspace内に.tatsuta/workers.sqliteを作成する。DB_PATHで既存DBを指
 ## 確認と復旧
 
 `npm test` で既存機能、拡張のready/health/認証、Web中継のパス書き換えを検証する。画面の試験にはChromiumが必要（`npm run browser:install`）。
-ブラウザのプロファイルとログイン状態はxangi-browser拡張が管理する（[docs/notes/DEDUP.md](docs/notes/DEDUP.md)）。
+ブラウザのプロファイルとログイン状態はxangi-browser拡張が管理する。
 起動失敗時はstderrとホストの拡張状態を確認する。単体起動へ戻す場合は拡張を停止してから、DB_PATHと単体起動の配備設定を戻す。DBの自動変換や削除は行わない。

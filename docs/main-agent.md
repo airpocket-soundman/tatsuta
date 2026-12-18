@@ -67,7 +67,7 @@ GitHub CLIの呼び出しは[公式gh apiマニュアル](https://cli.github.com
 
 ## 共有ブラウザ
 
-ブラウザはxangiの「Xangi Browser」拡張を使う。Tatsuta独自の `browser_*` ツールはない（[経緯](notes/DEDUP.md)）。
+ブラウザはxangiの「Xangi Browser」拡張を使う。Tatsuta独自の `browser_*` ツールはない。
 
 
 ## ターミナルの背景作業とログイン

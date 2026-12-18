@@ -1,5 +1,5 @@
 // The avatar section of the settings dialog. Added avatars are stored on the server and shared by every
-// device; which one is shown is a preference of this browser. See docs/notes/AVATAR.md.
+// device; which one is shown is a preference of this browser. See docs/avatars.md.
 import { setAvatar } from './companion.js';
 
 export const SCENE_LABELS = [
