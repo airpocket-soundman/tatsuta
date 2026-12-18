@@ -29,6 +29,7 @@ test('the person and Tatsuta share one browser, and a browser the person holds s
   assert.equal(opened.owner, 'agent');
   let state = await tool('browser_read');
   state = await tool('browser_action', { id: state.id, version: state.version, tabId: state.activeTabId, action: 'navigate', url: siteUrl + '/page?code=1' });
+  assert.equal(state.tabs[0].title, 'Shared');   // the action result already carries the page title
   const read = await tool('browser_read');
   assert.match(read.text, /secret page text/);
   assert.equal(read.url, siteUrl + '/page');   // the AI sees no query string
@@ -38,6 +39,11 @@ test('the person and Tatsuta share one browser, and a browser the person holds s
   // The screen sees the picture and the full URL.
   const user = await (await fetch(base + '/api/browser')).json() as any;
   assert.ok(user.image.length > 100);
+  // The same picture is not sent again.
+  const again = await (await fetch(base + '/api/browser?have=' + user.frame)).json() as any;
+  assert.equal(again.unchanged, true);
+  assert.equal(again.image, undefined);
+  assert.equal(again.frame, user.frame);
   assert.equal(user.url, siteUrl + '/page?code=1');
 
   // The person takes the controls: the AI gets nothing and cannot act.
@@ -61,9 +67,12 @@ test('the person and Tatsuta share one browser, and a browser the person holds s
   const back = (await post('control', { id: taken.id, version: taken.version, owner: 'agent' })).value;
   assert.equal(back.owner, 'agent');
   assert.equal((await (await fetch(base + '/api/browser?image=false')).json() as any).presentation, null);
-  await tool('browser_show', { id: back.id, version: back.version, reason: '確認してください' });
+  // The AI learns whether an open screen picked the request up.
+  const showing = tool('browser_show', { id: back.id, version: back.version, reason: '確認してください' });
+  await new Promise(r => setTimeout(r, 100));
   const shown = (await (await fetch(base + '/api/browser?image=false')).json() as any).presentation;
   assert.equal(shown.reason, '確認してください');
+  assert.deepEqual(await showing, { shown: true });
   // Stopping the reply returns the browser to the person.
   await (app as any).chat.tools.stopWork();
   assert.equal((await (await fetch(base + '/api/browser?image=false')).json() as any).owner, 'user');
@@ -125,4 +134,13 @@ test('standalone, a Bearer client such as the MCP server cannot take the person\
   assert.equal((await fetch(base + '/api/main/capabilities', { headers })).status, 200);
   assert.equal((await fetch(base + '/api/browser', { headers })).status, 403);
   assert.equal((await fetch(base + '/api/terminal/tabs', { headers })).status, 403);
+});
+
+test('showing the browser with no screen open is reported as not shown', async t => {
+  const browser = new BrowserService();
+  t.after(async () => { await browser.close(); });
+  const opened: any = await browser.browser.open('agent');
+  const result: any = await browser.show('agent', opened.id, opened.version, '', 50);
+  assert.equal(result.shown, false);
+  assert.match(result.note, /画面がありません/);
 });

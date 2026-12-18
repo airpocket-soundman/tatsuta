@@ -106,3 +106,30 @@ test('the browser panel stays fixed, fits the page picture inside, and draws the
     server.close();
   }
 });
+
+test('a show request opens the panel on a screen that is already open, not on one opened later', async () => {
+  const server = createUiServer();
+  server.listen(0, '127.0.0.1'); await once(server, 'listening');
+  const base = `http://127.0.0.1:${server.address().port}`;
+  let state = { id: 'b1', version: 1, owner: 'agent', url: 'https://example.com/', activeTabId: 'tab1', width: 1280, height: 800, pointers: {}, tabs: [], presentation: null, frame: 'f1' };
+  let browser;
+  try {
+    browser = await chromium.launch();
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    await context.route('**/api/chat/messages', route => route.fulfill({ json: [] }));
+    await context.route(/\/api\/browser(\?.*)?$/, route => route.fulfill({ json: { ...state, image: pixel } }));
+    const open = await context.newPage();
+    await open.goto(base + '/');
+    await open.waitForTimeout(800);
+    assert.equal(await open.evaluate(() => document.getElementById('browser-panel').open), false);
+    state = { ...state, presentation: { requestId: 'r1', id: 'b1', reason: '見てください' } };
+    await open.waitForFunction(() => document.getElementById('browser-panel').open, null, { timeout: 6000 });
+    const later = await context.newPage();
+    await later.goto(base + '/');
+    await later.waitForTimeout(2500);
+    assert.equal(await later.evaluate(() => document.getElementById('browser-panel').open), false);
+  } finally {
+    await browser?.close();
+    server.close();
+  }
+});

@@ -28,7 +28,16 @@ export function setupBrowserPanel() {
     return { id: state.id, version: state.version, tabId: state.activeTabId };
   };
   // The small window needs a picture too, so only skip it while nothing is running.
-  const readState = () => request(dialog.open || state ? '' : '?image=false');
+  // The server sends a picture only when it changed; the screen says which one it has.
+  let picture = null, frame = null, changedAt = 0;
+  const withPicture = data => {
+    if (data?.unchanged && data.frame === frame) data.image = picture;
+    else if (data?.image) { picture = data.image; frame = data.frame ?? null; changedAt = Date.now(); }
+    return data;
+  };
+  const readState = async () => withPicture(await request(dialog.open || state
+    ? (frame && picture ? '?have=' + encodeURIComponent(frame) : '')
+    : '?image=false'));
   const W = () => state?.width || 1280, H = () => state?.height || 800;
   // A phone gets a phone-sized page; the extension applies it when it opens or resizes the browser.
   const viewportRequest = () => matchMedia('(max-width:700px)').matches ? { viewport: { mobile: true, width: 390, height: 780 } } : {};
@@ -160,7 +169,9 @@ export function setupBrowserPanel() {
   // While the panel is open, the next read starts shortly after the last one ends (no fixed 1.2s tick).
   async function live() {
     await poll();
-    if (dialog.open) timer = setTimeout(live, document.hidden ? 2000 : 350);
+    // Quick while the page is changing or the person is acting, slower once it has been still for a while.
+    const still = Date.now() - Math.max(changedAt, actedAt) > 3000;
+    if (dialog.open) timer = setTimeout(live, document.hidden ? 2000 : still ? 1000 : 300);
   }
   // Consecutive failed reads, e.g. while the browser engine cannot be reached.
   let failures = 0;
@@ -172,8 +183,9 @@ export function setupBrowserPanel() {
     finally { polling = false; }
   }
 
+  let actedAt = 0;
   function run(fn) {
-    queued++; busy = true;
+    queued++; busy = true; actedAt = Date.now();
     const work = queue.then(async () => {
       clearTimeout(pointerTimer); pointerTimer = null; await pointerTask;
       const last = pointerPending; pointerPending = null;
@@ -182,7 +194,7 @@ export function setupBrowserPanel() {
       try { answer = await fn(); $('bp-error').textContent = ''; } catch (e) { error(e); }
       finally {
         queued--; busy = queued > 0;
-        try { render(answer && 'image' in answer ? answer : await readState()); if (pointerPending && !busy && !pointerTimer) pointerTimer = setTimeout(flushPointer, 80); }
+        try { render(answer && 'image' in answer ? withPicture(answer) : await readState()); if (pointerPending && !busy && !pointerTimer) pointerTimer = setTimeout(flushPointer, 80); }
         catch (e) { connected = false; error(e); markStale(); }
       }
     });

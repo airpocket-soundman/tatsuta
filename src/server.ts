@@ -123,7 +123,7 @@ export function createApp(dbPath: string, xangiUrl: string, options: {avatarDir?
       }
       if (/^\/api\/(browser|terminal)(\/|$)/.test(url.pathname) && !fromScreen(req))
         return send(403, { error: 'この操作は画面からだけ行えます' });
-      if(url.pathname==='/api/browser'&&req.method==='GET')return send(200,await browser.read('user',url.searchParams.get('image')!=='false'));
+      if(url.pathname==='/api/browser'&&req.method==='GET')return send(200,await browser.read('user',url.searchParams.get('image')!=='false',url.searchParams.get('have')||undefined));
       if(req.method==='POST'&&url.pathname.startsWith('/api/browser/')){
         const name=url.pathname.slice('/api/browser/'.length),b=browser.browser;
         const result=name==='open'?await b.open('user','agent',body.viewport)

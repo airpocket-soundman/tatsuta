@@ -4,7 +4,7 @@
 // container), or is launched locally when it is installed (npm run browser:install).
 import { randomUUID } from 'node:crypto';
 import { chromium, type Browser, type BrowserContext, type Page } from 'playwright-core';
-import { randomBytes, createCipheriv, createDecipheriv } from 'node:crypto';
+import { randomBytes, createCipheriv, createDecipheriv, createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile, rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 
@@ -208,7 +208,7 @@ export class SharedBrowser {
     }
     return {text,elements};
   }
-  async read(actor:Actor, options: {image?:boolean} = {}) {
+  async read(actor:Actor, options: {image?:boolean;have?:string} = {}) {
     return this.serial(async()=>{
 
       const initial=this.state(actor);if(!initial||('private' in initial))return initial;
@@ -220,8 +220,11 @@ export class SharedBrowser {
       const scroll=await page.evaluate(()=>{const e=document.scrollingElement||document.documentElement;return {y:Math.round(e.scrollTop),height:e.scrollHeight,viewport:innerHeight};}).catch(()=>undefined);
       const content=actor==='agent'?await this.pageContent(page):undefined;
       const text=content?.text,elements=content?.elements;
-      const image=actor==='user'&&options.image!==false?(await page.screenshot({type:'jpeg',quality:60,timeout:5000})).toString('base64'):undefined;
-      return {...state,title,scroll,text,elements,image};
+      // The screen says which picture it already has; an unchanged picture is not sent again.
+      const shot=actor==='user'&&options.image!==false?await page.screenshot({type:'jpeg',quality:50,timeout:5000}):undefined;
+      const frame=shot&&createHash('sha1').update(shot).digest('base64url').slice(0,16);
+      const image=shot&&frame!==options.have?shot.toString('base64'):undefined;
+      return {...state,title,scroll,text,elements,...(frame?{frame}:{}),...(image?{image}:frame?{unchanged:true}:{})};
     });
   }
   async control(actor:Actor,id:string,version:number,owner:Actor,reason='') {
@@ -291,6 +294,9 @@ export class SharedBrowser {
         case 'key':if(!['Enter','Tab','Shift+Tab','Backspace','Delete','Escape','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ControlOrMeta+a','Space','Home','End'].includes(args.key))throw Error('未対応のキーです');await page.keyboard.press(args.key);break;
         default:throw Error('未対応のブラウザ操作です');
       }
+      // Report the page title with the result, so a finished load is visible to the caller.
+      const active=this.tabs.get(this.activeTabId);
+      if(active)active.title=await active.page.title().catch(()=>active.title);
       return this.state(actor);
     });
   }
@@ -310,27 +316,41 @@ export class SharedBrowser {
   async close(){return this.serial(()=>this.dispose());}
 }
 
-type Presentation = { requestId: string; id: string; reason: string } | null;
+type Presentation = { requestId: string; id: string; reason: string; delivered?: boolean } | null;
 /** The browser plus what Tatsuta adds around it: the AI's request to show it on the open screens. */
 export class BrowserService {
   readonly browser: SharedBrowser;
   // The latest show request. Screens open at that moment show the browser; later ones ignore it.
   private presentation: Presentation = null;
+  private waiting = new Set<() => void>();
   constructor(options: { wsEndpoint?: string; loginDirectory?: string } = {}) { this.browser = new SharedBrowser(options); }
-  async read(actor: Actor, image = true) {
-    const state = await this.browser.read(actor, { image: actor === 'user' && image });
-    return state && actor === 'user' ? { ...state, presentation: this.presentation } : state;
+  async read(actor: Actor, image = true, have?: string) {
+    const state = await this.browser.read(actor, { image: actor === 'user' && image, have });
+    if (!state || actor !== 'user') return state;
+    const presentation = this.presentation;
+    if (presentation && !presentation.delivered) { presentation.delivered = true; for (const done of this.waiting) done(); }
+    return { ...state, presentation: presentation && { requestId: presentation.requestId, id: presentation.id, reason: presentation.reason } };
   }
-  async show(actor: Actor, id: string, version: number, reason = '') {
+  // Waits briefly for an open screen to pick the request up, so the AI can say whether it was shown.
+  private async present(id: string, reason: string, waitMs: number) {
+    const presentation = this.presentation = { requestId: randomUUID(), id, reason: String(reason).slice(0, 1000) };
+    await new Promise<void>(resolve => {
+      const done = () => { clearTimeout(timer); this.waiting.delete(done); resolve(); };
+      const timer = setTimeout(done, waitMs);
+      this.waiting.add(done);
+    });
+    return presentation.delivered === true;
+  }
+  async show(actor: Actor, id: string, version: number, reason = '', waitMs = 4000) {
     const state: any = await this.browser.read(actor, { image: false });
-    if (!state || state.id !== id || state.version !== version) throw Error('ブラウザの状態が変わりました。再取得してください');
-    this.presentation = { requestId: randomUUID(), id, reason: String(reason).slice(0, 1000) };
-    return { shown: true };
+    if (!state || state.id !== id || state.version !== version) throw Error('ブラウザの状態が変わりました。browser_readで読み直してください');
+    const delivered = await this.present(id, reason, waitMs);
+    return delivered ? { shown: true } : { shown: false, note: '開いているTatsutaの画面がありません。ユーザーが画面を開けば「ブラウザ」から見られます' };
   }
-  async yield(id: string, version: number, reason = '') {
+  async yield(id: string, version: number, reason = '', waitMs = 4000) {
     const state: any = await this.browser.control('agent', id, version, 'user', reason);
-    this.presentation = { requestId: randomUUID(), id: state.id, reason: String(reason).slice(0, 1000) };
-    return state;
+    const delivered = await this.present(state.id, reason, waitMs);
+    return { ...state, shown: delivered };
   }
   async end(id: string, version: number, actor: Actor) { const result = await this.browser.end(id, version, actor); this.presentation = null; return result; }
   close() { return this.browser.close(); }
