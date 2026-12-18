@@ -31,9 +31,12 @@ test('terminal tabs stay hidden for work, show on request, and show a new privat
     assert.equal(app.terminal.agentRead()!.id,two.id);
     await page.locator('#tp-hide').click();
     await page.locator('#open-browser').click();await page.locator('#browser-panel').waitFor({state:'visible'});
+    // A second screen already open (another device) shows the same request too.
+    const other=await browser.newPage({viewport:{width:1000,height:800}});await other.goto(base+'/');await other.waitForTimeout(1200);
     const login=await tool('terminal_login',{title:'ログイン',reason:'認証情報をこのタブへ入力してください',command:process.platform==='win32'?"Write-Output ('login-'+'ready')":"printf 'login-%s\\n' ready"});
     await page.locator('#terminal-panel').waitFor({state:'visible'});
     await page.waitForFunction(()=>document.querySelector('#tp-status')!.textContent!.includes('認証情報'));
+    await other.locator('#terminal-panel').waitFor({state:'visible'});await other.close();
     assert.equal(await page.locator('#browser-panel').isVisible(),false);
     assert.equal(app.terminal.agentRead()!.id,two.id);assert.equal(login.owner,'user');
     assert.equal((await tool('terminal_read',{id:login.id})).output,'');
@@ -41,8 +44,7 @@ test('terminal tabs stay hidden for work, show on request, and show a new privat
     await page.locator('#tp-hide').click();
     // A metadata poll after dismissal must not reopen the same presentation.
     await page.waitForTimeout(1300);assert.equal(await page.locator('#terminal-panel').isVisible(),false);
-    // The request was delivered: a reload or another screen does not show it again.
-    assert.equal(app.terminal.list('user').presentation,undefined);
+    // A screen opened after the request (a reload, another device) does not show it.
     await page.reload();await page.waitForTimeout(1500);assert.equal(await page.locator('#terminal-panel').isVisible(),false);
     await tool('terminal_show',{id:one.id,version:one.version});
     await page.locator('#terminal-panel').waitFor({state:'visible'});

@@ -15,7 +15,9 @@ function load(path) {
 }
 
 export function setupTerminalPanel() {
-  let presented = null;
+  // The latest show request this screen has seen. The first poll only records it: a request is
+  // shown on the screens open when it arrives, not on screens opened later.
+  let presented;
   const $ = id => document.getElementById(id);
   const dialog = $('terminal-panel');
   let term = null, fit = null, ready = null;
@@ -114,10 +116,9 @@ export function setupTerminalPanel() {
     try {
       const metadata = await request('/tabs');
       const presentation = metadata.presentation;
-      // Tatsuta asked to show a tab: open it once and tell the server, so no screen shows it again.
+      if (presented === undefined) presented = presentation?.requestId ?? null;
       if (presentation && presentation.requestId !== presented) {
         presented = presentation.requestId;
-        request('/presented', { requestId: presented }).catch(() => {});
         selectedId = presentation.id;
         polling = false;
         return open();

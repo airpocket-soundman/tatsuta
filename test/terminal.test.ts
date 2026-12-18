@@ -90,9 +90,6 @@ test('independent hidden PTY tabs keep shell state and login creates a private p
     const login=terminal.login('サインインをお願いします',command('private-login'),'認証専用')!;
     assert.equal(login.owner,'user');assert.notEqual(login.id,one.id);assert.notEqual(login.id,two.id);
     assert.equal(terminal.list('user').presentation!.id,login.id);assert.equal(terminal.list('agent').presentation,undefined);
-    // Acknowledging another request changes nothing; acknowledging this one ends it.
-    terminal.presented('other');assert.equal(terminal.list('user').presentation!.id,login.id);
-    terminal.presented(terminal.list('user').presentation!.requestId);assert.equal(terminal.list('user').presentation,undefined);
     assert.equal(terminal.agentRead()!.id,two.id);
     await until(()=>terminal.view('user',login.id)!.output.includes('private-login-done'));
     assert.equal(terminal.agentRead(login.id)!.output,'');
