@@ -38,13 +38,14 @@ test('wheel and swipe on the browser picture scroll the page while the person ho
     await page.waitForTimeout(400);
     assert.deepEqual(scrolls, []);
 
-    // The person holds it: several wheel steps become one scroll, in page pixels.
+    // The person holds it: wheel steps are gathered into fewer scrolls, in page pixels.
     state = { ...state, owner: 'user', version: 2 };
     await page.waitForFunction(() => document.getElementById('bp-toggle').textContent === 'Tatsutaに渡す');
     for (let i = 0; i < 3; i++) await wheel(100);
     await page.waitForTimeout(400);
-    assert.equal(scrolls.length, 1);
-    assert.ok(scrolls[0] > 0);
+    assert.ok(scrolls.length >= 1 && scrolls.length < 3, String(scrolls));
+    assert.ok(scrolls.every(y => y > 0));
+    const before = scrolls.length;
 
     // A swipe up scrolls down and is not taken as a click.
     const x = box.x + box.width / 2, y = box.y + box.height / 2;
@@ -56,8 +57,50 @@ test('wheel and swipe on the browser picture scroll the page while the person ho
       image.dispatchEvent(new TouchEvent('touchend', { touches: [], bubbles: true, cancelable: true }));
     }, { x, y });
     await page.waitForTimeout(500);
-    assert.equal(scrolls.length, 2);
-    assert.ok(scrolls[1] > 0);
+    assert.ok(scrolls.length > before);
+    assert.ok(scrolls.slice(before).every(y => y > 0));
+  } finally {
+    await browser?.close();
+    server.close();
+  }
+});
+
+test('the browser panel stays fixed, fits the page picture inside, and draws the page scrollbar', async () => {
+  const server = createUiServer();
+  server.listen(0, '127.0.0.1'); await once(server, 'listening');
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const state = { id: 'b1', version: 1, owner: 'user', url: 'https://example.com/', activeTabId: 'tab1', width: 1280, height: 800, pointers: {}, tabs: [], presentation: null, scroll: { y: 2000, height: 8000, viewport: 800 } };
+  let browser;
+  try {
+    browser = await chromium.launch();
+    for (const viewport of [{ width: 1280, height: 720 }, { width: 390, height: 780 }]) {
+      const context = await browser.newContext({ viewport });
+      await context.route('**/api/chat/messages', route => route.fulfill({ json: [] }));
+      await context.route(/\/api\/browser(\?.*)?$/, route => route.fulfill({ json: { ...state, image: pixel } }));
+      const page = await context.newPage();
+      await page.route('**/api/browser/open', route => route.fulfill({ json: { ...state, image: pixel } }));
+      await page.goto(base + '/');
+      await page.evaluate(() => document.getElementById('open-browser').click());   // in the menu on a phone
+      await page.waitForSelector('#bp-image:not([hidden])');
+      await page.waitForTimeout(300);
+      const layout = await page.evaluate(() => {
+        const panel = document.getElementById('browser-panel'), frame = document.getElementById('bp-frame').getBoundingClientRect();
+        const stage = document.getElementById('bp-stage').getBoundingClientRect(), thumb = document.getElementById('bp-thumb');
+        return { scrolls: panel.scrollHeight > panel.clientHeight + 1, overflow: getComputedStyle(panel).overflowY,
+          inside: frame.top >= stage.top - 1 && frame.bottom <= stage.bottom + 1 && frame.left >= stage.left - 1 && frame.right <= stage.right + 1,
+          ratio: frame.width / frame.height, bar: !document.getElementById('bp-scrollbar').hidden,
+          thumbTop: thumb.style.top, thumbHeight: thumb.style.height, cursor: getComputedStyle(document.getElementById('bp-image')).cursor };
+      });
+      assert.equal(layout.scrolls, false, JSON.stringify(viewport));
+      assert.equal(layout.overflow, 'hidden');
+      assert.ok(layout.inside, JSON.stringify(viewport));
+      assert.ok(Math.abs(layout.ratio - 1.6) < 0.02, String(layout.ratio));
+      assert.equal(layout.bar, true);
+      assert.equal(layout.thumbTop, '25%');
+      assert.equal(layout.thumbHeight, '10%');
+      assert.equal(layout.cursor, 'default');
+      await context.close();
+    }
   } finally {
     await browser?.close();
     server.close();

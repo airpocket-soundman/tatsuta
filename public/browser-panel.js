@@ -39,11 +39,31 @@ export function setupBrowserPanel() {
     if (want.viewport && state && !busy && sized !== state.id && state.width !== want.viewport.width) { sized = state.id; run(() => request('/open', want)); }
   }
 
+  let hovering = false;
+  // Fit the picture into the stage at the page's aspect ratio, so the panel never scrolls.
+  function fit() {
+    const stage = $('bp-stage').getBoundingClientRect();
+    if (!stage.width || !stage.height) return;
+    const scale = Math.min(stage.width / W(), stage.height / H());
+    $('bp-frame').style.width = Math.floor(W() * scale) + 'px';
+    $('bp-frame').style.height = Math.floor(H() * scale) + 'px';
+  }
+  new ResizeObserver(fit).observe($('bp-stage'));
+  // The page's own scrollbar is not in the picture (headless Chromium hides it): draw one from its position.
+  function renderScrollbar() {
+    const s = state?.scroll, bar = $('bp-scrollbar');
+    bar.hidden = !s || s.height <= s.viewport + 1 || $('bp-image').hidden;
+    if (bar.hidden) return;
+    bar.classList.toggle('owned', state.owner === 'user');
+    $('bp-thumb').style.height = (s.viewport / s.height * 100) + '%';
+    $('bp-thumb').style.top = (Math.min(s.y, s.height - s.viewport) / s.height * 100) + '%';
+  }
   function renderPointers() {
     for (const actor of ['user', 'agent']) {
       const marker = $('bp-pointer-' + actor);
       const point = actor === 'user' ? (userPointer || state?.pointers?.user) : state?.pointers?.agent;
-      marker.hidden = !state || !point || $('bp-image').hidden;
+      // The person's own mouse is the normal arrow; their dot only shows where it is not (touch, away).
+      marker.hidden = !state || !point || $('bp-image').hidden || (actor === 'user' && hovering);
       if (point) { marker.style.left = (point.x / W() * 100) + '%'; marker.style.top = (point.y / H() * 100) + '%'; }
     }
   }
@@ -97,7 +117,7 @@ export function setupBrowserPanel() {
   document.addEventListener('tatsuta:messages-rendered', () => place(false));
   const expand = () => {
     if (!dialog.open) dialog.showModal();
-    renderFloat(state); poll(); clearInterval(timer); timer = setInterval(poll, 1200);
+    renderFloat(state); clearTimeout(timer); live();
     // On a phone, ask the extension for a mobile-sized page (once per browser session).
     ensureSized();
   };
@@ -126,6 +146,7 @@ export function setupBrowserPanel() {
     renderFloat(next);
     if (next?.image && dialog.open) { $('bp-image').src = 'data:image/jpeg;base64,' + next.image; $('bp-image').hidden = false; }
     else { $('bp-image').hidden = true; $('bp-image').removeAttribute('src'); }
+    fit(); renderScrollbar();
     renderPointers();
   }
 
@@ -136,7 +157,12 @@ export function setupBrowserPanel() {
     $('browser-float-label').textContent = '最新の画面を取得できません（再接続中）';
   }
 
-  // Consecutive failed reads, e.g. while the Xangi Browser extension is not installed or running.
+  // While the panel is open, the next read starts shortly after the last one ends (no fixed 1.2s tick).
+  async function live() {
+    await poll();
+    if (dialog.open) timer = setTimeout(live, document.hidden ? 2000 : 350);
+  }
+  // Consecutive failed reads, e.g. while the browser engine cannot be reached.
   let failures = 0;
   async function poll() {
     if (polling || busy) return;
@@ -152,10 +178,11 @@ export function setupBrowserPanel() {
       clearTimeout(pointerTimer); pointerTimer = null; await pointerTask;
       const last = pointerPending; pointerPending = null;
       if (last && last.id === state?.id && last.version === state?.version) await request('/pointer', last).catch(() => {});
-      try { await fn(); $('bp-error').textContent = ''; } catch (e) { error(e); }
+      let answer;
+      try { answer = await fn(); $('bp-error').textContent = ''; } catch (e) { error(e); }
       finally {
         queued--; busy = queued > 0;
-        try { render(await readState()); if (pointerPending && !busy && !pointerTimer) pointerTimer = setTimeout(flushPointer, 80); }
+        try { render(answer && 'image' in answer ? answer : await readState()); if (pointerPending && !busy && !pointerTimer) pointerTimer = setTimeout(flushPointer, 80); }
         catch (e) { connected = false; error(e); markStale(); }
       }
     });
@@ -175,6 +202,8 @@ export function setupBrowserPanel() {
     const r = $('bp-image').getBoundingClientRect();
     return { x: Math.min(W() - 1, Math.max(0, (e.clientX - r.left) / r.width * W())), y: Math.min(H() - 1, Math.max(0, (e.clientY - r.top) / r.height * H())) };
   };
+  $('bp-image').onpointerenter = e => { hovering = e.pointerType === 'mouse'; renderPointers(); };
+  $('bp-image').onpointerleave = () => { hovering = false; renderPointers(); };
   $('bp-image').onpointermove = e => {
     if (!connected || !state) return;
     userPointer = pointAt(e); renderPointers(); pointerPending = { ...identity(), ...userPointer };
@@ -210,11 +239,11 @@ export function setupBrowserPanel() {
       const y = Math.max(-4000, Math.min(4000, Math.round(scrollPending)));
       scrollPending = 0;
       if (y && owned()) action({ action: 'scroll', y });
-    }, 120);
+    }, 60);
   }
   // Screen pixels to page pixels (the picture is scaled to fit the panel).
   const toPage = pixels => pixels * H() / ($('bp-image').getBoundingClientRect().height || H());
-  $('bp-image').addEventListener('wheel', e => {
+  $('bp-frame').addEventListener('wheel', e => {
     if (!owned()) return;
     e.preventDefault();
     scrollBy(e.deltaMode === 1 ? e.deltaY * 40 : e.deltaMode === 2 ? e.deltaY * H() : toPage(e.deltaY));
@@ -229,6 +258,21 @@ export function setupBrowserPanel() {
     swiped = true; touchY = y; scrollBy(toPage(moved));
   }, { passive: false });
   $('bp-image').addEventListener('touchend', () => { touchY = null; }, { passive: true });
+  // Dragging the drawn scrollbar scrolls the page; a click on its track moves one screen.
+  let dragY = null;
+  $('bp-scrollbar').addEventListener('pointerdown', e => {
+    const s = state?.scroll; if (!s || !owned()) return;
+    e.preventDefault(); e.stopPropagation();
+    if (e.target === $('bp-thumb')) { dragY = e.clientY; $('bp-scrollbar').setPointerCapture(e.pointerId); return; }
+    const thumb = $('bp-thumb').getBoundingClientRect();
+    scrollBy(e.clientY < thumb.top ? -s.viewport * 0.9 : s.viewport * 0.9);
+  });
+  $('bp-scrollbar').addEventListener('pointermove', e => {
+    const s = state?.scroll; if (dragY === null || !s) return;
+    const track = $('bp-scrollbar').getBoundingClientRect().height || 1;
+    scrollBy((e.clientY - dragY) * s.height / track); dragY = e.clientY;
+  });
+  for (const end of ['pointerup', 'pointercancel']) $('bp-scrollbar').addEventListener(end, () => { dragY = null; });
   $('bp-up').onclick = () => action({ action: 'scroll', y: -500 });
   $('bp-down').onclick = () => action({ action: 'scroll', y: 500 });
 
@@ -238,7 +282,7 @@ export function setupBrowserPanel() {
   };
   $('bp-toggle').onclick = () => { try { const owner = state?.owner === 'user' ? 'agent' : 'user'; run(() => request('/control', { ...identity(), owner })); } catch (e) { error(e); } };
 
-  const stop = () => { clearInterval(timer); timer = null; render(state); };
+  const stop = () => { clearTimeout(timer); timer = null; render(state); };
   $('bp-close').onclick = () => dialog.close();
   dialog.addEventListener('close', stop);
   $('browser-float').onclick = expand;

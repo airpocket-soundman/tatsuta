@@ -132,7 +132,8 @@ export function createApp(dbPath: string, xangiUrl: string, options: {avatarDir?
           :name==='control'?await b.control('user',body.id,body.version,body.owner,body.reason)
           :name==='close'?await browser.end(body.id,body.version,'user')
           :name==='forget-login'?await b.forgetLogin('user'):undefined;
-        if(result!==undefined)return send(200,result);
+        // After a change the screen needs the new picture: send it with the answer (one round trip).
+        if(result!==undefined)return send(200,['open','action','control'].includes(name)?await browser.read('user'):result);
       }
       const parts = url.pathname.split('/').filter(Boolean).map(decodeURIComponent);
       const vendor:Record<string,string>={

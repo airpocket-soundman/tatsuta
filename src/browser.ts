@@ -216,10 +216,12 @@ export class SharedBrowser {
       const state=this.state(actor);if(!state||('private' in state))return state;
       const page=this.page!;
       const title=await page.title();
+      // Where the page is scrolled to: the screen draws its own scrollbar (headless Chromium hides it).
+      const scroll=await page.evaluate(()=>{const e=document.scrollingElement||document.documentElement;return {y:Math.round(e.scrollTop),height:e.scrollHeight,viewport:innerHeight};}).catch(()=>undefined);
       const content=actor==='agent'?await this.pageContent(page):undefined;
       const text=content?.text,elements=content?.elements;
-      const image=actor==='user'&&options.image!==false?(await page.screenshot({type:'jpeg',quality:65,timeout:5000})).toString('base64'):undefined;
-      return {...state,title,text,elements,image};
+      const image=actor==='user'&&options.image!==false?(await page.screenshot({type:'jpeg',quality:60,timeout:5000})).toString('base64'):undefined;
+      return {...state,title,scroll,text,elements,image};
     });
   }
   async control(actor:Actor,id:string,version:number,owner:Actor,reason='') {
@@ -280,7 +282,10 @@ export class SharedBrowser {
           const pointer=this.pointers[actor];
           await page.mouse.move(pointer?.x??this.vp.width/2,pointer?.y??this.vp.height/2);
           await page.mouse.wheel(number(args.x??0,-4000,4000),number(args.y,-4000,4000));
-          if(!pointer)await page.mouse.move(-1,-1);break;
+          if(!pointer)await page.mouse.move(-1,-1);
+          // The wheel lands a moment later; wait for it so the next picture shows where it stopped.
+          for(let i=0,last=-1;i<8;i++){const y=await page.evaluate(()=>scrollY).catch(()=>last);if(i>1&&y===last)break;last=y;await page.waitForTimeout(40);}
+          break;
         }
         case 'type':if(typeof args.text!=='string'||args.text.length>20000)throw Error('入力が大きすぎます');await page.keyboard.insertText(args.text);break;
         case 'key':if(!['Enter','Tab','Shift+Tab','Backspace','Delete','Escape','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ControlOrMeta+a','Space','Home','End'].includes(args.key))throw Error('未対応のキーです');await page.keyboard.press(args.key);break;
