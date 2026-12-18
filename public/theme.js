@@ -6,6 +6,11 @@
     if (typeof theme !== 'string') {
       try { theme = JSON.parse(localStorage.getItem('tatsuta-settings'))?.theme; } catch { theme = 'auto'; }
     }
+    // Inside xangi, "auto" follows xangi's own theme (xangi's extension UI guide: same-origin
+    // localStorage "xangi-theme", light/dark/system). An explicit light/dark here still wins.
+    if (theme !== 'light' && theme !== 'dark' && window.self !== window.top) {
+      try { theme = localStorage.getItem('xangi-theme') || theme; } catch { /* private mode */ }
+    }
     const resolved = theme === 'light' || theme === 'dark' ? theme : dark.matches ? 'dark' : 'light';
     const root = document.documentElement;
     const color = resolved === 'dark' ? '#1f1d1a' : '#faf9f5';

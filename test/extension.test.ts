@@ -40,9 +40,9 @@ test('all HTML screens and local controllers preserve the extension proxy prefix
       const source=await response.text();assert.doesNotMatch(source.replaceAll('/api/extensions/tatsuta/service/','/scoped/'),/["'`]\/(api\/|settings|vendor|media\/|icons\/|wake\/|login|[\w-]+\.(js|css|webmanifest))/);
       if(path==='/')assert.match(response.headers.get('content-security-policy')!,/frame-ancestors 'self'/);
     }
-    // xangi's ui entry allows inline code only: the entry page frames the screen from ./ and loads no files.
-    const shell=await fetch(base+'/xangi-ui',{headers});assert.equal(shell.status,200);
-    const html=await shell.text();assert.match(html,/<iframe src="\.\/"/);assert.doesNotMatch(html,/<script|<link|src="\//);
-    const manifest=JSON.parse(readFileSync(new URL('../xangi-extension.json',import.meta.url),'utf8'));assert.equal(manifest.ui.path,'/xangi-ui');
+    // xangi's recommended entry: ui.path /ui moves the frame to ./service/, where the screen is served.
+    const entry=await fetch(base+'/ui',{headers});assert.equal(entry.status,200);
+    assert.match(await entry.text(),/location\.replace\(new URL\("\.\/service\/", location\.href\)\.href\)/);
+    const manifest=JSON.parse(readFileSync(new URL('../xangi-extension.json',import.meta.url),'utf8'));assert.equal(manifest.ui.path,'/ui');
   }finally{await new Promise<void>(r=>app.server.close(()=>r()));app.registry.db.close();}
 });
