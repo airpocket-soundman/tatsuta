@@ -44,7 +44,7 @@ function fake(granted = READ) {
 async function connected(google = fake(), options: { now?: () => number } = {}) {
   const path = dir(), connector = new GoogleConnector(new GoogleStore(path), { fetcher: google.fetcher, ...options });
   connector.saveClient(ID, SECRET);
-  const { url } = connector.connect('http://127.0.0.1:3081', 'read');
+  const { url } = connector.connect('http://127.0.0.1:3080', 'read');
   await connector.complete({ code: 'the-code', state: new URL(url).searchParams.get('state') });
   return { connector, path, google };
 }
@@ -52,12 +52,12 @@ async function connected(google = fake(), options: { now?: () => number } = {}) 
 test('OAuth uses PKCE and a one-time state; tokens are encrypted and never returned', async () => {
   const google = fake(), path = dir(), connector = new GoogleConnector(new GoogleStore(path), { fetcher: google.fetcher });
   assert.equal(connector.status().configured, false);
-  assert.throws(() => connector.connect('http://127.0.0.1:3081', 'read'), /クライアント/);
+  assert.throws(() => connector.connect('http://127.0.0.1:3080', 'read'), /クライアント/);
   assert.throws(() => connector.saveClient('nope', SECRET), /形式/);
   connector.saveClient(ID, SECRET);
-  const { url, redirectUri: redirect } = connector.connect('http://127.0.0.1:3081', 'read');
+  const { url, redirectUri: redirect } = connector.connect('http://127.0.0.1:3080', 'read');
   const query = new URL(url).searchParams;
-  assert.equal(redirect, 'http://127.0.0.1:3081/api/google/callback');
+  assert.equal(redirect, 'http://127.0.0.1:3080/api/google/callback');
   assert.equal(query.get('access_type'), 'offline');
   assert.equal(query.get('scope'), READ);
   assert.doesNotMatch(url, SECRETS);
@@ -82,11 +82,11 @@ test('OAuth uses PKCE and a one-time state; tokens are encrypted and never retur
 
 test('redirects are limited to https and loopback', () => {
   assert.equal(redirectUri('https://tatsuta.example/x'), 'https://tatsuta.example/api/google/callback');
-  for (const bad of ['http://100.64.0.1:3081', 'javascript:alert(1)', 'x']) assert.throws(() => redirectUri(bad));
+  for (const bad of ['http://100.64.0.1:3080', 'javascript:alert(1)', 'x']) assert.throws(() => redirectUri(bad));
   // Under xangi the callback lives below the extension's path.
   assert.equal(redirectUri('https://xangi.example', '/api/extensions/tatsuta/service'), 'https://xangi.example/api/extensions/tatsuta/service/api/google/callback');
   assert.throws(() => redirectUri('https://xangi.example', '//evil.example'));
-  assert.equal(redirectOrigin({ protocol: 'http:', hostname: '100.1.1.1', origin: 'http://100.1.1.1:3081', port: '3081' }), 'http://127.0.0.1:3081');
+  assert.equal(redirectOrigin({ protocol: 'http:', hostname: '100.1.1.1', origin: 'http://100.1.1.1:3080', port: '3080' }), 'http://127.0.0.1:3080');
 });
 
 test('tools return compact results, drafts are not sent, and errors hide the token', async () => {

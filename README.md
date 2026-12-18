@@ -13,7 +13,7 @@
 | `/` | チャット。アバター、音声入力と音声の対話モード、リマインダー、記憶、共有ブラウザ、共有ターミナル、設定。スマホではPWAとしてインストールできます |
 | `/settings` | 管理画面。役割別のモデル、プロジェクト、メインのMCP・スキル、GitHub |
 
-使うポートは1つです。単体起動では3080（`PORT` で変更可）、xangi拡張では空きポートで起動し、xangiの拡張一覧から開きます。0.1.0まであった3081の画面は、3080の `/` に統合しました（[変更履歴](CHANGELOG.md)）。
+使うポートは1つです。単体起動では3080（`PORT` で変更可）、xangi拡張では空きポートで起動し、xangiの拡張一覧から開きます。
 
 ## クイックスタート
 
@@ -39,7 +39,6 @@ xangi拡張としての登録は[XANGI_SETUP.md](XANGI_SETUP.md)、Docker Compos
 - [アバター](docs/avatars.md)、[Gmail・カレンダー連携](docs/google.md)
 - 内部仕様：[実行時の挙動](docs/running.md)、[メインエージェント](docs/main-agent.md)、[役割別ワーカー](docs/role-workers.md)
 - 設計時の資料：[システム仕様](docs/specification.md)、[開発計画](docs/development-plan.md)、[拡張化の仕様](docs/extension-migration.md)、[関連プロジェクト](docs/related-projects.md)、[開発記録](docs/notes/README.md)
-- [変更履歴](CHANGELOG.md)
 
 ## セキュリティ上の注意
 
