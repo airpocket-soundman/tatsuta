@@ -22,7 +22,7 @@ a.thread{padding:6px 12px;border-radius:10px}
 
 #app{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0}
 /* No top bar: the companion and controls float over the conversation, which dims as it passes under them. */
-#stage{position:relative;flex:1;display:flex;flex-direction:column;min-height:0;--avatar:120px;--top:calc(var(--avatar) + 62px)}
+#stage{position:relative;flex:1;display:flex;flex-direction:column;min-height:0;--avatar:60px;--top:calc(var(--avatar) + 62px)}
 header{position:absolute;top:0;left:0;right:0;z-index:1;display:grid;grid-template-columns:120px minmax(0,1fr) 120px;align-items:start;gap:8px;padding:max(10px,env(safe-area-inset-top)) 16px 24px;background:var(--shade);pointer-events:none}
 header button{pointer-events:auto}
 #menu{display:none;justify-self:start}
