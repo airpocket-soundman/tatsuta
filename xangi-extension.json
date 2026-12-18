@@ -2,6 +2,7 @@
   "schemaVersion": 2,
   "id": "tatsuta",
   "displayName": "Tatsuta",
+  "icon": "assets/icon.svg",
   "description": "アバターと話せるプロジェクト委任管理。長期記憶、音声の対話、共有ブラウザとターミナル",
   "version": "0.2.0",
   "entrypoint": "bin/tatsuta-extension",
@@ -28,5 +29,14 @@
       "protocol": "http",
       "healthPath": "/health"
     }
-  ]
+  ],
+  "update": {
+    "prepare": {
+      "command": "npm",
+      "args": [
+        "ci",
+        "--omit=dev"
+      ]
+    }
+  }
 }

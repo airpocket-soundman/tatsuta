@@ -17,7 +17,7 @@
 
 ## クイックスタート
 
-Node.js 24.11以降と、起動済みのxangi（Web Chat API、既定 `http://127.0.0.1:18888`）を用意します。
+Node.js 22.18以降と、起動済みのxangi（Web Chat API、既定 `http://127.0.0.1:18888`）を用意します。
 
 ```sh
 npm ci
@@ -57,7 +57,7 @@ npm run browser:install   # 画面の試験用Chromium
 npm test
 ```
 
-node-ptyをソースからビルドするため、LinuxではPython・make・C++コンパイラーが必要です。アイコンを変更したら `npm run icons` で `public/icons/` を作り直します。
+共有ターミナルはビルド済みのPTY（`@lydell/node-pty`、Linux・macOS・Windowsのx64/arm64）を使うため、コンパイラーは不要です。PTYを読み込めない環境では、共有ターミナルだけが使えません。アイコンを変更したら `npm run icons` で `public/icons/` を作り直します。
 
 本リポジトリはxangi本体のフォークではありません。xangiのソースは複製せず、APIを通じて利用します。
 

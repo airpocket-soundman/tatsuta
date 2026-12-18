@@ -1,11 +1,12 @@
 # Tatsuta extension setup
 
-対象: Node.js 24.11以降、Linux上のxangi schemaVersion 2 / managed-http拡張ホスト。
+対象: Node.js 22.18以降（xangi公式イメージの `node:22-slim` を含む）、Linux上のxangi schemaVersion 2 / managed-http拡張ホスト。
 Windowsではアプリ単独起動とテストに対応。managed entrypointの直接起動はLinuxで利用する。
 
 ## 依存準備
 
-リポジトリのルートで `npm ci` を実行する。prepareによりLinux用entrypointの実行権限も設定される。音声の対話モードでウェイクワードを使う場合は `npm run wake:fetch` も実行する（約50MBを取得、任意）。
+リポジトリのルートで `npm ci --omit=dev` を実行する（試験も行う場合は `npm ci`）。コンパイラーは不要で、共有ターミナルはビルド済みのPTYを使う。prepareによりLinux用entrypointの実行権限も設定される。更新時はmanifestの `update.prepare` により同じ `npm ci --omit=dev` が実行される。
+音声の対話モードでウェイクワードを使う場合は `npm run wake:fetch` も実行する（任意。約50MBを取得し、チェックサムを照合する。`tar` だけを使う）。取得しない場合もウェイクワード以外の機能は使える。アバター動画は同梱しない。置かない場合は静止画で表示する（[アバター](docs/avatars.md)）。
 ブラウザ機能にはxangiの「Xangi Browser」拡張（`xangi-browser`）の起動が必要。Tatsuta自身はChromiumを持たない。
 managed拡張として利用する場合はxangiと同じコンテナ/実行環境からこのリポジトリ、Node.js、依存を参照できるようにする。Docker Compose（`compose.wrapper.yaml`）による単体配備はmanaged拡張とは別の構成である。
 
@@ -23,3 +24,18 @@ workspace内に.tatsuta/workers.sqliteを作成する。DB_PATHで既存DBを指
 `npm test` で既存機能、拡張のready/health/認証、Web中継のパス書き換えを検証する。画面の試験にはChromiumが必要（`npm run browser:install`）。
 ブラウザのプロファイルとログイン状態はxangi-browser拡張が管理する。
 起動失敗時はstderrとホストの拡張状態を確認する。単体起動へ戻す場合は拡張を停止してから、DB_PATHと単体起動の配備設定を戻す。DBの自動変換や削除は行わない。
+
+## 互換性
+
+確認済み（2026-12-18）:
+- `node:22-slim`（Node.js 22.24、コンパイラーなし）で `npm ci --omit=dev`・`npm run wake:fetch`・自動試験が成功。Chromiumを使う画面試験2件はNode.js 24で確認。
+- xangi v0.66.3 の `parseExtensionManifest` と拡張アイコンの検証で、manifest・`assets/icon.svg`・`update.prepare` を受理。
+- xangiの拡張として起動・ready・health・Bearer認証・stdin終了・中継パスの書き換え（自動試験）。
+
+未確認:
+- 公開カタログからの追加と、その後のセットアップ会話・更新の一連の流れ。
+- linux-arm64 でのPTY（ビルド済みのファイルは同梱される）。
+
+## 注意
+
+共有ターミナルとGitHub操作は、xangiと同じ実行環境・権限で動く。managed拡張は親の環境変数を引き継ぎ、`permissions` はOSによる隔離を保証しない。シェルへは秘密情報を含む環境変数を渡さないが、実行環境のファイルには届く。分離したい場合はDocker Compose（`compose.wrapper.yaml`）で別コンテナとして動かす（[サーバー配備](docs/deployment.md)）。

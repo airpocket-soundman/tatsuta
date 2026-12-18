@@ -1,5 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import { spawn, type IPty } from 'node-pty';
+import type { IPty } from '@lydell/node-pty';
+
+// Prebuilt PTY binaries (no compiler needed). Without them the rest of Tatsuta still runs and the
+// terminal reports why it is unavailable.
+let ptyError='';
+const spawn=await import('@lydell/node-pty').then(m=>m.spawn,(error:Error)=>{ptyError=error.message;return undefined;});
+export const terminalAvailable=()=>!ptyError;
 
 type Owner = 'user' | 'agent';
 type Session = {id:string;title:string; owner:Owner; version:number; pty:IPty; output:string; revision:number; exited:boolean; reason:string; seen:number;end:number;agentCursor:number;windowStart:number;windowBytes:number;exit:Promise<void>};
@@ -42,6 +48,7 @@ export class SharedTerminal {
     const env: Record<string,string> = {};
     for(const key of ['PATH','HOME','USER','USERNAME','USERPROFILE','SystemRoot','COMSPEC','TMP','TEMP','LANG'])if(process.env[key])env[key]=process.env[key]!;
     env.TERM='xterm-256color';env.LANG=env.LANG||'C.UTF-8';env.HISTFILE=windows?'NUL':'/dev/null';
+    if(!spawn)throw Error('共有ターミナルはこの環境で使えません（PTYを読み込めません：'+ptyError.split('\n')[0]+'）');
     const pty=spawn(windows?'powershell.exe':'/bin/bash',windows?['-NoLogo','-NoProfile','-NoExit','-Command','if (Get-Module -ListAvailable PSReadLine) { Import-Module PSReadLine; Set-PSReadLineOption -HistorySaveStyle SaveNothing }']:['--noprofile','--norc'],{
       name:'xterm-256color',cols:100,rows:28,cwd:process.env.TERMINAL_CWD||process.env.REPOSITORY_ROOT||process.cwd(),env,
     });

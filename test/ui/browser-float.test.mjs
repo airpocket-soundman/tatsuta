@@ -15,8 +15,9 @@ test('the browser window stays in the turn where the browser was used', async ()
   const base = `http://127.0.0.1:${server.address().port}`;
   let turns = [turn('t1', 'ブラウザで調べて')];
   let browserState = { id: 'b1', version: 1, owner: 'agent', url: 'https://example.com/', activeTabId: 'tab1', width: 1280, height: 800, pointers: {}, tabs: [] };
-  const browser = await chromium.launch();
+  let browser;
   try {
+    browser = await chromium.launch();
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
     await context.route('**/api/chat/messages', route => route.fulfill({ json: turns }));
     await context.route('**/api/browser?*', route => route.fulfill({ json: { ...browserState, image: pixel } }));
@@ -42,7 +43,7 @@ test('the browser window stays in the turn where the browser was used', async ()
     await page.waitForTimeout(500);
     assert.equal(await host(), 't3');
   } finally {
-    await browser.close();
+    await browser?.close();
     await new Promise(resolve => server.close(resolve));
   }
 });

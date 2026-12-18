@@ -9,7 +9,9 @@ import { createApp } from '../src/server.ts';
 test('terminal tabs stay hidden for work, show on request, and show a new private login tab once',async()=>{
   const app=createApp(':memory:','http://127.0.0.1:1');app.server.listen(0,'127.0.0.1');await once(app.server,'listening');
   const base=`http://127.0.0.1:${(app.server.address() as any).port}`;
-  const browser=await chromium.launch(),page=await browser.newPage({viewport:{width:1440,height:1000}});
+  // Stop the server if Chromium is missing, instead of leaving the run hanging.
+  const browser=await chromium.launch().catch(async error=>{await new Promise<void>(r=>app.server.close(()=>r()));app.registry.close();throw error;});
+  const page=await browser.newPage({viewport:{width:1440,height:1000}});
   const errors:string[]=[],outputReads:string[]=[];
   let trackHidden=true;
   page.on('pageerror',e=>errors.push(e.message));

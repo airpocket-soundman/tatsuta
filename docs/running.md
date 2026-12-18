@@ -7,7 +7,7 @@
 
 ## ローカル起動
 
-Node.js 24.11以降で `npm start`。画面は `http://127.0.0.1:3080`。既定の接続先は `http://127.0.0.1:18888`。`XANGI_URL`、`PORT`、`HOST`、`DB_PATH` で変更できる。DBは初回起動時に作成する。
+Node.js 22.18以降で `npm start`。画面は `http://127.0.0.1:3080`。既定の接続先は `http://127.0.0.1:18888`。`XANGI_URL`、`PORT`、`HOST`、`DB_PATH` で変更できる。DBは初回起動時に作成する。
 
 メインチャットの入力予算は `MAIN_CONTEXT_BUDGET_TOKENS`（既定24000）、引き継ぎ要約の上限は `MAIN_HANDOFF_SUMMARY_TOKENS`（既定2000）で変更できる。token数は推定値で、予算の70%超でcheckpointを準備し、85%超で次の返信の前に会話の世代を切り替える。現在の状態は `GET /api/chat/context` で確認できる。
 
