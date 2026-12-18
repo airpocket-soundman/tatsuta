@@ -11,10 +11,11 @@
 ```sh
 npm ci
 cp .env.example .env
+npm run wake:fetch   # 任意：ウェイクワード用の音声認識モデル（約50MB、Apache-2.0）
 npm start
 ```
 
-`http://127.0.0.1:3080` を開きます。3081の画面も使う場合は、別の端末で `node ui-tatsuta/server.mjs` を実行します。
+`http://127.0.0.1:3080` を開きます。音声入力・対話モードやPWAのインストールは、HTTPSかlocalhostで開いたときだけ使えます。
 
 ## B. Docker Compose
 
@@ -35,7 +36,7 @@ A・Bでは認証を無効にできません。パスワードは次のどちら
 
 - 空の場合、**最初にアクセスした人がパスワードを決めます**。起動したらすぐに設定してください。他の人が到達できる環境では `TATSUTA_AUTH_TOKEN` を使ってください。
 - 設定が終わるまで、APIは利用できません。
-- ログインは30日間有効で、同じホスト名の3080と3081で共通です。
+- ログインは30日間有効です。
 - APIやMCPブリッジからは `Authorization: Bearer <パスワード>` を使います（`npm run mcp` は環境変数 `TATSUTA_AUTH_TOKEN` の値を送ります）。
 
 ### パスワードを忘れた・変更する
@@ -53,6 +54,6 @@ docker exec <wrapperのコンテナ名> node -e "const {DatabaseSync}=require('n
 
 ## 最初の設定
 
-1. 3080の設定画面（`/settings`）で「メイン」のバックエンド、モデル、作業場所を選びます。
+1. 画面左のメニュー →「⚙ 設定」で、メインのバックエンド、モデル、作業場所を選びます。担当・専門ワーカーやプロジェクトの設定は「🗂 プロジェクト・ワーカー管理」（`/settings`）です。
 2. チャットで依頼します。
-3. 任意：[GitHub連携](configuration.md#github連携)、[Gmail・カレンダー連携](notes/GOOGLE-CONNECTORS.md)、[アバター](notes/AVATAR.md)。
+3. 任意：[GitHub連携](configuration.md#github連携)、[Gmail・カレンダー連携](google.md)、[アバター](avatars.md)。

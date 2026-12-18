@@ -3,7 +3,7 @@
 services:
   wrapper:
     build:
-      context: ${WRAPPER_SOURCE:-../xangi-agentic-wrapper}
+      context: ${WRAPPER_SOURCE:-../tatsuta}
     restart: unless-stopped
     init: true
     # Also starts the Google connector when only `wrapper` is named.
@@ -40,7 +40,7 @@ services:
   # Gmail / Google Calendar. Only this service mounts the OAuth token volume; no published port.
   google:
     build:
-      context: ${WRAPPER_SOURCE:-../xangi-agentic-wrapper}
+      context: ${WRAPPER_SOURCE:-../tatsuta}
     command: ["node", "src/google.ts"]
     # The connector trusts its caller, so only the wrapper shares a network with it (not xangi or its agents).
     networks: [google]

@@ -54,7 +54,7 @@ test('terminal HTTP and MCP share one PTY, reject foreign origins, and serve loc
     assert.equal(JSON.parse(mcp.result.content[0].text).output,'');
     assert.equal(JSON.parse(mcp.result.content[0].text).owner,'user');
     assert.equal((await post('/api/terminal/input',{id:state.id,version:state.version-1,data:'bad'})).status,400);
-    for(const path of ['/vendor/xterm.js','/vendor/xterm.css','/vendor/fit.js','/terminal.js'])assert.equal((await fetch(base+path)).status,200);
+    for(const path of ['/vendor/xterm.js','/vendor/xterm.css','/vendor/fit.js','/terminal-panel.js'])assert.equal((await fetch(base+path)).status,200);
     await post('/api/terminal/close',{id:state.id,version:state.version});
   }finally{await new Promise<void>(r=>app.server.close(()=>r()));app.registry.close()}
 });

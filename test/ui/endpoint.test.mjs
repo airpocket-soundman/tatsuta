@@ -2,9 +2,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { setupMic } from './public/mic.js';
+import { setupMic } from '../../public/mic.js';
 
-const { endpointDelay, WAIT } = await import('data:text/javascript,' + encodeURIComponent(await readFile(new URL('./public/endpoint.js', import.meta.url), 'utf8')));
+const { endpointDelay, WAIT } = await import('data:text/javascript,' + encodeURIComponent(await readFile(new URL('../../public/endpoint.js', import.meta.url), 'utf8')));
 
 test('finished sentence endings wait the short time', () => {
   for (const t of ['明日の天気を教えてください', '今何時ですか', 'メールを確認して', 'ありがとうございます', 'これは何？', '予定を入れたい']) {

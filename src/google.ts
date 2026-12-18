@@ -103,13 +103,15 @@ function eventTime(value: string) {
 }
 
 // Google sends authorization codes only to loopback over http, or to https.
-export function redirectUri(origin: unknown) {
+// `prefix` is the path xangi mounts the extension under (set by the server, never by the page).
+export function redirectUri(origin: unknown, prefix = '') {
   let url: URL;
   try { url = new URL(String(origin)); } catch { throw Error('接続元のURLが不正です'); }
   if (!(url.protocol === 'https:' || (url.protocol === 'http:' && ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)))) {
     throw Error('接続元はhttps、またはhttp://127.0.0.1（localhost）にしてください');
   }
-  return url.origin + '/api/google/callback';
+  if (prefix && !/^(\/[\w.-]+)+$/.test(prefix)) throw Error('接続先のパスが不正です');
+  return url.origin + prefix + '/api/google/callback';
 }
 
 export class GoogleConnector {
@@ -145,10 +147,10 @@ export class GoogleConnector {
     this.store.save({ client: value });   // tokens belong to the previous client
     return this.status();
   }
-  connect(origin: unknown, access: unknown) {
+  connect(origin: unknown, access: unknown, prefix = '') {
     const client = this.client();
     if (!client) throw Error('先にOAuthクライアントIDとシークレットを保存してください');
-    const redirect = redirectUri(origin);
+    const redirect = redirectUri(origin, prefix);
     for (const [key, value] of this.pending) if (value.expiresAt <= this.now()) this.pending.delete(key);
     if (this.pending.size >= 20) this.pending.clear();
     const state = randomBytes(24).toString('base64url'), verifier = randomBytes(48).toString('base64url');
@@ -307,7 +309,7 @@ export class GoogleConnector {
   async handle(action: string, body: any = {}): Promise<any> {
     if (action === 'status') return this.status();
     if (action === 'client') return this.saveClient(body.clientId, body.clientSecret);
-    if (action === 'connect') return this.connect(body.origin, body.access);
+    if (action === 'connect') return this.connect(body.origin, body.access, typeof body.prefix === 'string' ? body.prefix : '');
     if (action === 'callback') return this.complete(body);
     if (action === 'disconnect') return this.disconnect();
     if (action === 'tool') return this.tool(body.name, body.args ?? {});

@@ -1,6 +1,6 @@
-# アバターの切り替えと動画素材（2026-12-17 JST）
+# アバター
 
-対象は3081の画面（`ui-tatsuta`）です。3080の画面と本体は変更していません。
+チャット画面に表示するアバターの追加・切り替えと、動画素材の作り方です。
 
 ## 使い方
 
@@ -68,7 +68,13 @@ ffmpeg -i in.mov -vf "crop='min(iw,ih)':'min(iw,ih)',scale=384:384" -an -c:v lib
 
 ### 追加したアバター
 
-Docker：ボリューム `tatsuta-ui_avatars`（コンテナ内 `/app/data/avatars`）。Nodeで直接起動する場合は `ui-tatsuta/avatars/`（`AVATAR_DIR` で変更可、git管理外）。
+データベースと同じフォルダの `avatars/` に保存します（`AVATAR_DIR` で変更できます）。
+
+| 起動方法 | 保存先 |
+|---|---|
+| Node.js（`npm start`） | `data/avatars/` |
+| Docker Compose | ボリューム `wrapper-data` の `/app/data/avatars` |
+| xangi拡張 | 作業フォルダの `.tatsuta/avatars/` |
 
 ```
 avatars/
@@ -81,24 +87,24 @@ avatars/
 
 同じ場面に `.mp4` と `.webm` の両方を置くと `.mp4` を使います。
 
-手で置くこともできます。設定画面を開き直すと一覧に出ます。
+手で置くこともできます。設定画面を開き直すと一覧に出ます。Dockerの例（コンテナ名は環境に合わせてください）：
 
 ```sh
-docker cp ./my-cat tatsuta-ui-ui-tatsuta-1:/app/data/avatars/my-cat
-docker exec -u root tatsuta-ui-ui-tatsuta-1 chown -R node:node /app/data/avatars/my-cat   # 画面から編集・削除できるようにする
+docker cp ./my-cat <コンテナ名>:/app/data/avatars/my-cat
+docker exec -u root <コンテナ名> chown -R node:node /app/data/avatars/my-cat   # 画面から編集・削除できるようにする
 ```
-
-バックアップ：`docker cp tatsuta-ui-ui-tatsuta-1:/app/data/avatars ./avatars-backup`
 
 `docker compose ... down -v` を実行すると、ボリュームごと消えます。
 
 ### 標準のTatsuta
 
-公開版に同梱するのは静止画 `ui-tatsuta/assets/tatsuta-avatar.jpg` だけです。動画 `tatsuta-{idle,pc,making,celebrate}.mp4` を置くと使われます（[assets/README](../../ui-tatsuta/assets/README.md)）。待機は `tatsuta-idle-loop.mp4`（往復版）を配信します。差し替えたら再ビルドし、`ui-tatsuta/public/sw.js` の `CACHE` を上げてください。
+同梱しているのは静止画 `public/media/tatsuta-avatar.jpg` だけです。動画 `public/media/tatsuta-{pc,making,celebrate}.mp4` と、待機用の `public/media/tatsuta-idle-loop.mp4`（往復版）を置くと使われます（git管理外）。無い場合は静止画を表示します。差し替えたら `public/sw.js` の `CACHE` を上げてください。
 
-## API（3081のみ）
+再配布できる素材だけを置いてください。
 
-本体のログインが必要です（画面サーバーが本体に確認します。ログアウトの反映は最大30秒遅れます）。
+## API
+
+ログインが必要です。
 
 | 操作 | パス |
 |---|---|
@@ -108,34 +114,3 @@ docker exec -u root tatsuta-ui-ui-tatsuta-1 chown -R node:node /app/data/avatars
 | 配信 | `GET /media/avatars/<id>/<ファイル名>` |
 
 追加したアバターの動画は、オフライン用のキャッシュに入りません。
-
-## 動作確認（2026-12-17 JST）
-
-### アバター
-
-- テスト：本体と `ui-tatsuta` の126件が全件成功（うちアバター5件、`ui-tatsuta/avatars.test.mjs`）。
-- 3081を再ビルドして再起動（healthy）。`wrapper`・`google`・xangi本体は再起動していません。
-- 3081（Tailscale HTTPS、Chromium）：追加、3場面の登録、再読み込み後の維持、切り替え、削除を確認。
-- 実チャット送信中の切り替わり：考え中 → 待機の動画（`pc` 未登録の代用）→ 完了 → 待機。返信を受信。
-- 確認用の動画はブラウザで作ったWebMです。**追加アバターのMP4の再生と、スマホ実機（iPhoneを含む）は未確認です。**
-
-### xangi側を使う機能
-
-| 機能 | 結果 | 確認した内容 |
-|---|---|---|
-| チャット（agent run） | 成功 | 3081から送信して返信を受信 |
-| 共有ブラウザ | 成功 | example.com を開いて読み取り。xangiのログで `/api/agent/open`・`action`・`read`。3080側からの状態取得・操作の取得・終了も成功 |
-| 利用枠 | 成功 | ClaudeとCodexの5時間枠・週間枠を設定画面に表示 |
-| 予定（schedule） | 成功 | 登録 → `schedule_list` → 9:57に実行され `Agent completed` → xangiの一覧から消去。**結果の会話がxangiの画面に表示されることは未確認** |
-| 生成ファイル（`MEDIA:`） | 成功 | テキストファイルを受信してダウンロード |
-| モデル・作業場所 | 成功 | バックエンド・作業場所の候補を取得。モデルはxangiが固定の候補を返す |
-| お知らせ（Tatsuta側） | 成功 | `reminder_create` で登録して削除 |
-| Google連携 | 対象外 | 未設定 |
-| 未確認 | ― | `schedule_delete`、cron形式の予定、担当への委任（`tasks_*`）、ターミナル、ファイルのアップロード（自動テストのみ） |
-
-確認のために、チャット履歴に「動作確認」で始まる会話が残っています。作業フォルダの `tmp/avatar-tool-check.txt` と、xangiのWeb画面の予定実行の会話も残っています。テスト用のアバター、予定、お知らせ、ブラウザのセッションは削除しました。
-
-## 戻し方
-
-- ソース：`../backups/tatsuta-pre-avatar-20261217.tar.gz`
-- 旧イメージ：`tatsuta-ui-image:pre-avatar`

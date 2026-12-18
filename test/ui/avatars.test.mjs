@@ -1,12 +1,11 @@
-// node --test ui-tatsuta/avatars.test.mjs  (fake upstream and a temporary directory)
+// node --test test/ui/avatars.test.mjs  (a temporary directory; the login is the main server's)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createServer } from 'node:http';
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createUiServer } from './server.mjs';
-import { sniff } from './avatars.mjs';
+import { createUiServer } from './helper.mjs';
+import { sniff } from '../../src/avatars.mjs';
 
 const listen = server => new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve(`http://127.0.0.1:${server.address().port}`)));
 const mp4 = Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from('ftypisom'), Buffer.alloc(12)]);
@@ -14,13 +13,15 @@ const webm = Buffer.concat([Buffer.from([0x1a, 0x45, 0xdf, 0xa3]), Buffer.alloc(
 const png = Buffer.concat([Buffer.from([0x89]), Buffer.from('PNG\r\n\x1a\n'), Buffer.alloc(8)]);
 
 async function start(t) {
-  const upstream = createServer((req, res) => { res.statusCode = req.headers.cookie === 'ok=1' ? 200 : 401; res.end('{}'); });
   const dir = await mkdtemp(join(tmpdir(), 'avatars-'));
-  const ui = createUiServer(await listen(upstream), { avatarDir: dir });
+  const password = 'avatar-test-password-0123456789';
+  const ui = createUiServer(null, { avatarDir: dir, password });
   const base = await listen(ui);
-  t.after(async () => { ui.close(); upstream.close(); await rm(dir, { recursive: true, force: true }); });
+  t.after(async () => { ui.closeAllConnections(); ui.close(); await rm(dir, { recursive: true, force: true }); });
+  const login = await fetch(base + '/login', { method: 'POST', redirect: 'manual', body: new URLSearchParams({ password }) });
+  const cookie = login.headers.get('set-cookie').split(';')[0];
   const call = (path, method = 'GET', body, headers = {}) =>
-    fetch(base + path, { method, body, headers: { cookie: 'ok=1', ...headers } });
+    fetch(base + path, { method, body, headers: { cookie, ...headers } });
   return { base, dir, call };
 }
 
@@ -86,7 +87,7 @@ test('scenes, fallbacks and the built-in fallback', async () => {
   globalThis.matchMedia = () => ({ matches: false });
   globalThis.document = { querySelectorAll: () => [], addEventListener() {} };
   {
-    const source = await readFile(new URL('./public/companion.js', import.meta.url), 'utf8');
+    const source = await readFile(new URL('../../public/companion.js', import.meta.url), 'utf8');
     const { clipFor, sceneSource } = await import('data:text/javascript,' + encodeURIComponent(source));
     assert.deepEqual([['working', '考えています…'], ['working', 'ファイルを読んでいます'], ['working', 'テスト中'], ['done'], ['error'], ['idle']]
       .map(args => clipFor(...args)), ['thinking', 'pc', 'making', 'celebrate', 'error', 'idle']);

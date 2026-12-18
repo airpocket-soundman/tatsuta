@@ -1,5 +1,5 @@
 {
-  "name": "xangi-agentic-wrapper",
+  "name": "tatsuta",
   "private": true,
   "type": "module",
   "engines": {
@@ -8,9 +8,11 @@
   "scripts": {
     "start": "node --env-file-if-exists=.env src/server.ts",
     "mcp": "node src/mcp.ts",
-    "test": "node --test test/*.test.ts",
+    "test": "node --test test/*.test.ts test/ui/*.test.mjs",
     "prepare": "node scripts/prepare.mjs",
-    "browser:install": "playwright install chromium"
+    "browser:install": "playwright install chromium",
+    "wake:fetch": "node scripts/fetch-wake.mjs",
+    "icons": "node scripts/icons/render.mjs"
   },
   "dependencies": {
     "@xterm/addon-fit": "0.11.0",
@@ -19,5 +21,6 @@
   },
   "devDependencies": {
     "playwright": "1.64.1"
-  }
+  },
+  "version": "0.2.0"
 }

@@ -24,7 +24,7 @@ test('managed extension entrypoint emits ready, requires auth, and exits when st
     assert.equal((await fetch(ready.baseUrl+'/api/settings',{headers:{Authorization:'Bearer wrong'}})).status,401);
     const headers={Authorization:'Bearer test-secret'};
     assert.equal((await(await fetch(ready.baseUrl+'/health',{headers})).json()).ready,true);
-    const html=await(await fetch(ready.baseUrl+'/',{headers})).text();assert.ok(!html.includes('test-secret'));assert.match(html,/\/api\/extensions\/tatsuta\/service\/browser.js/);
+    const html=await(await fetch(ready.baseUrl+'/',{headers})).text();assert.ok(!html.includes('test-secret'));assert.match(html,/\/api\/extensions\/tatsuta\/service\/app.js/);assert.match(html,/href="\/api\/extensions\/tatsuta\/service\/manifest.webmanifest"/);
     assert.equal((await fetch(ready.baseUrl+'/api/settings',{headers})).status,200);
     assert.equal((await fetch(ready.baseUrl+'/api/browser/open',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:'{}'})).status,502);   // forwarded to xangi, which is not there
     const exit=once(child,'exit');child.stdin.end();assert.equal((await exit)[0],0);
@@ -35,9 +35,9 @@ test('all HTML screens and local controllers preserve the extension proxy prefix
   const app=createApp(':memory:','http://127.0.0.1:1',{authToken:'secret',extension:true});app.server.listen(0,'127.0.0.1');await once(app.server,'listening');
   const base=`http://127.0.0.1:${(app.server.address() as any).port}`,headers={Authorization:'Bearer secret'};
   try{
-    for(const path of ['/','/settings','/settings/main','/settings/projects','/terminal.js','/browser.js']){
+    for(const path of ['/','/settings','/settings/main','/settings/projects','/app.js','/terminal-panel.js','/sw.js','/companion.js','/wake-engine.js','/pwa.js','/manifest.webmanifest']){
       const response=await fetch(base+path,{headers});assert.equal(response.status,200);
-      const source=await response.text();assert.doesNotMatch(source.replaceAll('/api/extensions/tatsuta/service/','/scoped/'),/["'`]\/(api\/|settings|vendor|terminal\.js|browser\.js)/);
+      const source=await response.text();assert.doesNotMatch(source.replaceAll('/api/extensions/tatsuta/service/','/scoped/'),/["'`]\/(api\/|settings|vendor|media\/|icons\/|wake\/|login|[\w-]+\.(js|css|webmanifest))/);
       if(path==='/')assert.match(response.headers.get('content-security-policy')!,/frame-ancestors 'self'/);
     }
   }finally{await new Promise<void>(r=>app.server.close(()=>r()));app.registry.db.close();}

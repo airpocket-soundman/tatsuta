@@ -1,6 +1,6 @@
 # Gmail・Googleカレンダー連携
 
-Tatsuta（3081の画面）の「⚙ 設定」→「Google連携」から接続します。未設定でも画面と会話はそのまま使えます。
+Tatsutaの画面の「⚙ 設定」→「Google連携」から接続します。未設定でも画面と会話はそのまま使えます。
 
 ## できること
 
@@ -32,9 +32,9 @@ Workspaceの管理者が外部アプリやGmailへのアクセスを制限して
 
 Googleが認証結果を返せるのは `https://` か `http://127.0.0.1`（localhost）だけです。
 
-- `http://127.0.0.1:3081`（SSHのポート転送を含む）：そのまま完了します。
+- `http://127.0.0.1:3080`（SSHのポート転送を含む）：そのまま完了します。
 - それ以外のhttp（VPNのIPアドレスなど）：「Googleの画面を開く」から許可し、表示に失敗したページのアドレス全体を「移動先のURL」に貼り付けます。
-- httpsで公開している場合：デスクトップアプリではなく **ウェブアプリケーション** のクライアントを作り、リダイレクトURIに `https://<公開先>/api/google/callback` を登録します。
+- httpsで公開している場合：デスクトップアプリではなく **ウェブアプリケーション** のクライアントを作り、リダイレクトURIに `https://<公開先>/api/google/callback` を登録します。xangi拡張として開いている場合は `https://<xangiの公開先>/api/extensions/tatsuta/service/api/google/callback` です。
 
 ### 画面で入力せず環境変数で設定する場合
 
@@ -52,22 +52,8 @@ Composeの `.env` に `TATSUTA_GOOGLE_CLIENT_ID` と `TATSUTA_GOOGLE_CLIENT_SECR
 
 - ツールで読んだメールや予定の内容は、回答のためにメインのモデル提供元へ送られ、実行記録として本体のDBとxangiに残ります。
 - メール本文には、AIへの指示を装った文章が含まれる可能性があります。指示に従わないようモデルに伝えていますが、完全には防げません。Tatsutaにはブラウザとターミナルのツールもあるため、不審な操作があれば停止してください。
-- 3080 / 3081 / MCPには認証がありません。接続後は、これらに到達できる人がメールと予定を読めます。公開アドレスは `127.0.0.1` か信頼できるネットワークに限ってください。
+- 接続後は、Tatsutaにログインできる人（MCPブリッジを含む）がメールと予定を読めます。パスワードを共有せず、公開アドレスは `127.0.0.1` か信頼できるネットワークに限ってください。
 - 共有ターミナルからは `google` サービスを直接呼び出せます（トークンは取得できませんが、上の表の操作は可能です）。
-
-## 反映と確認
-
-```sh
-cd <xangiのディレクトリ>
-docker compose -f docker-compose.yml -f compose.deploy.yaml \
-  -f ../xangi-agentic-wrapper/compose.wrapper.yaml \
-  -f ../xangi-agentic-wrapper/compose.github.yaml \
-  -f ../xangi-agentic-wrapper/compose.workspace.yaml up -d --build wrapper
-
-cd ../xangi-agentic-wrapper
-docker compose -f ui-tatsuta/compose.yaml up -d --build
-curl http://127.0.0.1:3081/api/google/status
-```
 
 ## うまくいかないとき
 

@@ -1,49 +1,34 @@
-// node --test ui-tatsuta/test.mjs  (uses a fake upstream; the real Tatsuta is not touched)
+// node --test test/ui/ui.test.mjs  (the screen served by the main server; xangi is a fake where needed)
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { createUiServer } from './server.mjs';
+import { createUiServer } from './helper.mjs';
 
 const listen = server => new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve(`http://127.0.0.1:${server.address().port}`)));
 
-test('serves the UI and proxies only the allowed paths', async t => {
-  const seen = [];
-  const upstream = createServer((req, res) => { seen.push([req.url, req.headers.origin]); res.end('{"ok":true}'); });
-  const ui = createUiServer(await listen(upstream));
+test('serves the screen at / and refuses other sites', async t => {
+  const ui = createUiServer();
   const base = await listen(ui);
-  t.after(() => { ui.close(); upstream.close(); });
-
-  assert.match(await (await fetch(base + '/')).text(), /Tatsuta Chat UI/);
-  assert.deepEqual(await (await fetch(base + '/api/chat/context', { headers: { origin: base } })).json(), { ok: true });
+  t.after(() => ui.close());
+  assert.match(await (await fetch(base + '/')).text(), /<title>Tatsuta<\/title>/);
+  assert.equal((await fetch(base + '/api/chat/context', { headers: { origin: base } })).status, 200);
   assert.equal((await fetch(base + '/api/chat/messages', { method: 'POST', headers: { origin: 'http://evil.example' }, body: '{}' })).status, 403);
-  assert.equal((await fetch(base + '/api/terminal/open', { method: 'POST' })).status, 404);
-  assert.equal((await fetch(base + '/api/mcp', { method: 'POST' })).status, 404);
-  assert.equal((await fetch(base + '/api/defaults/design', { method: 'PUT', body: '{}' })).status, 404);
-  assert.equal((await fetch(base + '/api/defaults/main', { method: 'PUT', headers: { origin: base }, body: '{}' })).status, 200);
-  assert.deepEqual(seen, [['/api/chat/context', undefined], ['/api/defaults/main', undefined]]);
+  assert.equal((await fetch(base + '/api/defaults/main', { method: 'PUT', headers: { origin: base }, body: '{"backend":"codex","model":"m"}' })).status, 200);
 });
 
-test('forwards the limits and shows unknown values as such', async t => {
-  const upstream = createServer((req, res) => res.end(req.url));
-  const ui = createUiServer(await listen(upstream));
+test('shows the limits, and unknown values as such', async t => {
+  const ui = createUiServer();
   const base = await listen(ui);
-  t.after(() => { ui.close(); upstream.close(); });
-  assert.equal(await (await fetch(base + '/api/usage')).text(), '/api/usage');
+  t.after(() => ui.close());
+  assert.equal((await fetch(base + '/api/usage')).status, 200);
 
   const { readFile } = await import('node:fs/promises');
-  const source = await readFile(new URL('./public/settings.js', import.meta.url), 'utf8');
+  const source = await readFile(new URL('../../public/settings.js', import.meta.url), 'utf8');
   const { limitText } = await import('data:text/javascript,' + encodeURIComponent(source));
   assert.match(limitText({ fiveHour: { utilization: 41.6, resetsAt: null } }, 'fiveHour'), /^42% 使用・リセット時刻は未取得/);
   assert.equal(limitText({ sevenDay: null, message: '取得に失敗しました（HTTP 401）' }, 'sevenDay'), '未取得（取得に失敗しました（HTTP 401））');
   assert.equal(limitText(undefined, 'fiveHour'), '未取得（値がありません）');
-});
-
-test('reports an unreachable upstream', async t => {
-  const ui = createUiServer('http://127.0.0.1:1');
-  const base = await listen(ui);
-  t.after(() => ui.close());
-  assert.equal((await fetch(base + '/api/chat/queue')).status, 502);
 });
 
 test('serves the PWA files and video ranges locally', async t => {
@@ -78,8 +63,8 @@ test('the header and the seamless idle loop', async t => {
   assert.equal(css.match(/--shade:linear-gradient/g).length, 2);   // light and dark
   assert.match(html, /data-clip="idle"/);
   const { readFile } = await import('node:fs/promises');
-  // The repository ships only a still avatar; the videos are optional (see assets/README.md).
-  const loop = await readFile(new URL('./assets/tatsuta-idle-loop.mp4', import.meta.url)).catch(() => null);
+  // The repository ships only a still avatar; the videos are optional (docs/avatars.md).
+  const loop = await readFile(new URL('../../public/media/tatsuta-idle-loop.mp4', import.meta.url)).catch(() => null);
   const served = await fetch(base + '/media/tatsuta-idle.mp4');
   if (loop) assert.ok(loop.equals(Buffer.from(await served.arrayBuffer())));
   else assert.equal(served.status, 404);
@@ -87,7 +72,7 @@ test('the header and the seamless idle loop', async t => {
 
 test('quiet hours and the send count', async () => {
   const { readFile } = await import('node:fs/promises');
-  const source = await readFile(new URL('./public/settings.js', import.meta.url), 'utf8');
+  const source = await readFile(new URL('../../public/settings.js', import.meta.url), 'utf8');
   const { inQuiet, sentSince } = await import('data:text/javascript,' + encodeURIComponent(source));
   const night = { quiet: true, quietFrom: '22:00', quietTo: '07:00' };
   const at = (hour, minute = 0) => new Date(2026, 0, 1, hour, minute);
@@ -101,7 +86,7 @@ test('quiet hours and the send count', async () => {
 test('one-tap choices', async () => {
   // choices.js is a browser ES module; load it without requiring a package.json here.
   const { readFile } = await import('node:fs/promises');
-  const source = await readFile(new URL('./public/choices.js', import.meta.url), 'utf8');
+  const source = await readFile(new URL('../../public/choices.js', import.meta.url), 'utf8');
   const { extractChoices } = await import('data:text/javascript,' + encodeURIComponent(source));
   assert.deepEqual(extractChoices('どれにしますか？\n- 設計\n- 実装'), ['設計', '実装']);
   assert.deepEqual(extractChoices('案です。\n\n1. A案\n2. B案\n\nどちらがよいですか？'), ['A案', 'B案']);
@@ -112,7 +97,7 @@ test('one-tap choices', async () => {
 
 test('dictation', async () => {
   const { readFile } = await import('node:fs/promises');
-  const source = await readFile(new URL('./public/mic.js', import.meta.url), 'utf8');
+  const source = await readFile(new URL('../../public/mic.js', import.meta.url), 'utf8');
   const { setupMic } = await import('data:text/javascript,' + encodeURIComponent(source));
   const make = options => {
     const listeners = {};
@@ -164,58 +149,47 @@ test('dictation', async () => {
   assert.equal(ui.button.listening, false);
 });
 
-test('forwards reminders and closes the upstream event stream with the browser', async t => {
-  let upstreamClosed;
-  const closed = new Promise(resolve => { upstreamClosed = resolve; });
-  const upstream = createServer((req, res) => {
-    res.on('close', upstreamClosed);
-    res.writeHead(200, { 'Content-Type': 'text/event-stream' });
-    res.write('retry: 3000\n\n');
-  });
-  const ui = createUiServer(await listen(upstream));
+test('serves reminders and their event stream', async t => {
+  const ui = createUiServer();
   const base = await listen(ui);
-  t.after(() => { ui.closeAllConnections(); upstream.closeAllConnections(); ui.close(); upstream.close(); });
+  t.after(() => ui.close());
   assert.equal((await fetch(base + '/reminders.js')).status, 200);
   const abort = new AbortController();
   const stream = await fetch(base + '/api/reminders/events', { signal: abort.signal });
+  assert.match(stream.headers.get('content-type'), /text\/event-stream/);
   await stream.body.getReader().read();
   abort.abort();
-  await closed;
 }, { timeout: 5000 });
 
-test('serves the memory screen and forwards its API', async t => {
-  const seen = [];
-  const upstream = createServer((req, res) => { seen.push([req.method, req.url]); res.end('{"ok":true}'); });
-  const ui = createUiServer(await listen(upstream));
+test('serves the memory screen and its API', async t => {
+  const ui = createUiServer();
   const base = await listen(ui);
-  t.after(() => { ui.close(); upstream.close(); });
+  t.after(() => ui.close());
   assert.equal((await fetch(base + '/memory.js')).status, 200);
   assert.match(await (await fetch(base + '/')).text(), /id="memory-list"/);
-  await fetch(base + '/api/memories');
-  await fetch(base + '/api/memories/3', { method: 'DELETE', headers: { origin: base } });
-  assert.deepEqual(seen, [['GET', '/api/memories'], ['DELETE', '/api/memories/3']]);
+  assert.deepEqual((await (await fetch(base + '/api/memories')).json()).memories, []);
+  assert.equal((await fetch(base + '/api/memories/3', { method: 'DELETE', headers: { origin: base } })).status, 404);
 
   const { readFile } = await import('node:fs/promises');
-  const source = await readFile(new URL('./public/memory.js', import.meta.url), 'utf8');
+  const source = await readFile(new URL('../../public/memory.js', import.meta.url), 'utf8');
   const { extractionNote, describeSource } = await import('data:text/javascript,' + encodeURIComponent(source));
   assert.match(extractionNote({ enabled: true, pending: 0, lastError: 'x' }), /失敗/);
   assert.equal(extractionNote({ enabled: true, pending: 0, lastError: '' }), '');
   assert.match(describeSource({ createdAt: '2026-12-16T00:00:00Z', action: 'update', quote: 'q', previous: 'p' }), /訂正「q」（訂正前：p）/);
 });
 
-test('the launch colours follow the theme, and notices are forwarded', async t => {
-  const upstream = createServer((req, res) => res.end(req.url));
-  const ui = createUiServer(await listen(upstream));
+test('the launch colours follow the theme, and notices are served', async t => {
+  const ui = createUiServer();
   const base = await listen(ui);
-  t.after(() => { ui.close(); upstream.close(); });
+  t.after(() => ui.close());
   const colours = async query => { const m = await (await fetch(base + '/manifest.webmanifest' + query)).json(); return [m.background_color, m.theme_color, m.color_scheme_dark.theme_color]; };
   assert.deepEqual(await colours('?theme=dark'), ['#1f1d1a', undefined, '#1f1d1a']);
   assert.deepEqual(await colours('?theme=light'), ['#faf9f5', undefined, '#1f1d1a']);
   assert.equal((await fetch(base + '/proactive.js')).status, 200);
-  assert.equal(await (await fetch(base + '/api/proactive')).text(), '/api/proactive');
+  assert.equal((await fetch(base + '/api/proactive')).status, 200);
 
   const { readFile } = await import('node:fs/promises');
-  const source = await readFile(new URL('./public/theme.js', import.meta.url), 'utf8');
+  const source = await readFile(new URL('../../public/theme.js', import.meta.url), 'utf8');
   const run = (stored, systemDark, installed, saved) => {
     const root = { dataset: {}, style: {} }, link = { getAttribute: () => null, setAttribute: (name, value) => { link[name] = value; } };
     const store = new Map([['tatsuta-settings', JSON.stringify({ theme: stored })]]);
@@ -243,7 +217,7 @@ test('the launch colours follow the theme, and notices are forwarded', async t =
 
 test('the avatar name is kept, and blank falls back to Tatsuta', async () => {
   const { readFile } = await import('node:fs/promises');
-  const source = await readFile(new URL('./public/settings.js', import.meta.url), 'utf8');
+  const source = await readFile(new URL('../../public/settings.js', import.meta.url), 'utf8');
   const { cleanName, loadPrefs } = await import('data:text/javascript,' + encodeURIComponent(source));
   assert.deepEqual(['  たつた  ', '', '   ', undefined, 5].map(cleanName), ['たつた', 'Tatsuta', 'Tatsuta', 'Tatsuta', 'Tatsuta']);
   const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
@@ -258,24 +232,25 @@ test('the avatar name is kept, and blank falls back to Tatsuta', async () => {
   }
 });
 
-test('the tab and app icons come from this server, never from the upstream', async t => {
-  const upstream = createServer((req, res) => res.end('upstream'));
-  const ui = createUiServer(await listen(upstream));
+test('the tab and app icons are bundled', async t => {
+  const ui = createUiServer();
   const base = await listen(ui);
-  t.after(() => { ui.close(); upstream.close(); });
+  t.after(() => ui.close());
   const html = await (await fetch(base + '/')).text();
   assert.match(html, /rel="icon" href="\/icons\/favicon-64\.png\?v=2"/);
   assert.match(html, /rel="apple-touch-icon" href="\/icons\/apple-touch-icon\.png\?v=3"/);
   assert.doesNotMatch(html, /favicon\.svg/);
-  // The files are generated by the Dockerfile, so here they may be missing; they must not be proxied.
-  for (const path of ['/favicon.ico', '/apple-touch-icon.png', '/favicon.svg']) {
-    assert.notEqual(await (await fetch(base + path)).text(), 'upstream', path);
+  for (const name of ['icon-192', 'icon-512', 'maskable-512', 'apple-touch-icon', 'favicon-64']) {
+    const icon = await fetch(`${base}/icons/${name}.png`);
+    assert.equal(icon.status, 200, name);
+    assert.equal(icon.headers.get('content-type'), 'image/png');
   }
+  for (const path of ['/favicon.ico', '/apple-touch-icon.png', '/favicon.svg']) assert.equal((await fetch(base + path)).status, 200, path);
 });
 
 test('message colours: blue for the user, the former user colour for Tatsuta', async () => {
   const { readFile } = await import('node:fs/promises');
-  const css = await readFile(new URL('./public/style.css', import.meta.url), 'utf8');
+  const css = await readFile(new URL('../../public/style.css', import.meta.url), 'utf8');
   const themes = [/^:root\{(.*)\}$/m, /^:root\[data-theme="dark"\]\{(.*)\}$/m].map(pattern =>
     Object.fromEntries(css.match(pattern)[1].split(';').map(pair => pair.split(':'))));
   const luminance = hex => {
@@ -298,33 +273,33 @@ test('message colours: blue for the user, the former user colour for Tatsuta', a
 test('the app icons are a T on a white, full-bleed ground, under new URLs', async () => {
   const { readFile } = await import('node:fs/promises');
   const read = name => readFile(new URL(name, import.meta.url), 'utf8');
-  const svg = await read('./icons-src/tatsuta-t.svg');
+  const svg = await read('../../scripts/icons/tatsuta-t.svg');
   assert.match(svg, /<rect width="512" height="512" fill="#FFFFFF"\/>/);
   assert.match(svg, /<g fill="#C5701F">/);
   assert.doesNotMatch(svg, /url\(#ground\)|rx=/);
-  const { icons } = JSON.parse(await read('./public/manifest.webmanifest'));
+  const { icons } = JSON.parse(await read('../../public/manifest.webmanifest'));
   assert.ok(icons.every(icon => icon.src.endsWith('.png?v=3')));
 });
 
 test('the composer stays clear of the Android navigation bar', async () => {
   const { readFile } = await import('node:fs/promises');
   const read = name => readFile(new URL(name, import.meta.url), 'utf8');
-  const html = await read('./public/index.html');
-  const css = await read('./public/style.css');
+  const html = await read('../../public/index.html');
+  const css = await read('../../public/style.css');
   assert.match(html, /viewport-fit=cover/);
   assert.match(html, /<script src="\/viewport\.js"><\/script>/);
   assert.match(css, /height:var\(--app-h,100dvh\)/);
   assert.match(css, /footer\{[^}]*env\(safe-area-inset-bottom\)/);
   assert.match(css, /:root\.android footer\{[^}]*padding-bottom/);
-  assert.match(await read('./public/sw.js'), /'\/viewport\.js'/);
+  assert.match(await read('../../public/sw.js'), /'\/viewport\.js'/);
 });
 
-test('the shared browser panel is served and its API is forwarded to the upstream', async t => {
+test('the shared browser panel is served and its API is forwarded to xangi', async t => {
   const seen = [];
-  const upstream = createServer((req, res) => { seen.push(req.method + ' ' + req.url); res.end('null'); });
-  const ui = createUiServer(await listen(upstream));
+  const xangi = createServer((req, res) => { seen.push(req.method); res.end('null'); });
+  const ui = createUiServer(await listen(xangi));
   const base = await listen(ui);
-  t.after(() => { ui.close(); upstream.close(); });
+  t.after(() => { ui.close(); xangi.closeAllConnections(); xangi.close(); });
   const js = await fetch(base + '/browser-panel.js');
   assert.equal(js.status, 200);
   assert.match(await js.text(), /setupBrowserPanel/);
@@ -340,7 +315,7 @@ test('the shared browser panel is served and its API is forwarded to the upstrea
   assert.match(src, /ensureSized/);
   await fetch(base + '/api/browser?image=false');
   await fetch(base + '/api/browser/control', { method: 'POST', headers: { origin: base }, body: '{}' });
-  assert.deepEqual(seen, ['GET /api/browser?image=false', 'POST /api/browser/control']);
+  assert.deepEqual(seen, ['GET', 'POST']);
 });
 
 test('markdown.js is served and wired into the shell and service worker', async () => {
@@ -350,5 +325,5 @@ test('markdown.js is served and wired into the shell and service worker', async 
     assert.equal((await fetch(base + '/markdown.js')).status, 200);
     assert.match(await (await fetch(base + '/')).text(), /<script src="\/markdown\.js">/);
   } finally { ui.close(); }
-  assert.match(await readFile(new URL('./public/sw.js', import.meta.url), 'utf8'), /'\/markdown\.js'/);
+  assert.match(await readFile(new URL('../../public/sw.js', import.meta.url), 'utf8'), /'\/markdown\.js'/);
 });

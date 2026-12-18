@@ -1,68 +1,245 @@
 <!doctype html>
-<html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Tatsuta</title>
-<link rel="icon" href="/favicon.svg?v=1" type="image/svg+xml"><link rel="icon" href="/favicon.ico?v=1" sizes="16x16 32x32 48x48 64x64"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=1">
-<link rel="stylesheet" href="/vendor/xterm.css"><script src="/vendor/xterm.js"></script><script src="/vendor/fit.js"></script>
-<style>
-*{box-sizing:border-box}body{margin:0;background:#f9fafc;color:#263248;font:15px system-ui,sans-serif}header{height:68px;border-bottom:1px solid #e4e8ef;display:flex;align-items:center;justify-content:space-between;padding:0 28px;background:white}h1{font-size:21px;letter-spacing:.04em}a{color:#52627c;text-decoration:none;padding:10px}main{max-width:820px;margin:auto;padding:28px 22px 170px}#empty{text-align:center;color:#6a7890;padding:18vh 0 0}#empty h2{font-size:26px;font-weight:500;color:#27354d}.message{margin:22px 0;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere}.user{margin-left:15%;background:#eaf0fa;padding:14px 18px;border-radius:18px 18px 4px 18px}.assistant{padding:8px 0;margin-right:5%}.label{font-size:12px;color:#77849a;margin-bottom:5px}.state{color:#76839a;font-size:13px}footer{position:fixed;bottom:0;width:100%;background:linear-gradient(transparent,#f9fafc 20%);padding:24px 18px max(24px,env(safe-area-inset-bottom))}form{max-width:780px;margin:auto;background:white;border:1px solid #d9e0ec;box-shadow:0 4px 18px #1d33550a;border-radius:18px;padding:10px;display:flex;align-items:flex-end;gap:10px}textarea{font:inherit;resize:none;flex:1;min-width:0;border:0;padding:10px;max-height:180px;outline:none;line-height:1.5;background:transparent}button{font:inherit;border:0;background:#2b5dc9;color:white;border-radius:10px;padding:10px 16px;cursor:pointer}button:disabled{opacity:.4;cursor:default}.retry{background:#e8edf6;color:#354968;font-size:13px;margin-top:8px}#error{max-width:780px;margin:0 auto 8px;color:#ad3b36;white-space:pre-wrap;font-size:13px}#hint{text-align:center;color:#8290a3;font-size:12px;margin:8px 0 0}.confirm{background:white;border:1px solid #dce3ee;border-radius:12px;padding:16px;margin:12px 0}.confirm input{font:inherit;padding:9px;border:1px solid #ccd6e5;border-radius:6px;max-width:100%;display:block;margin:10px 0}.confirm button{margin:4px 8px 4px 0}.confirm .skip{background:#e8edf6;color:#354968}@media(max-width:500px){header{padding:0 16px}main{padding:16px 16px 180px}.user{margin-left:8%}}
-
-#composer{flex-wrap:wrap}#previews{display:flex;gap:8px;width:100%;overflow:auto;max-height:140px}#previews:empty{display:none}.attachment{display:inline-flex;flex-direction:column;gap:4px;max-width:140px;font-size:12px;white-space:normal}.attachment img{width:110px;height:75px;object-fit:contain;border-radius:6px}.attachment button{font-size:12px;padding:4px}.dragging{outline:3px dashed #2b5dc9}#attach{padding:10px}main{padding-bottom:310px}
-body.split header{position:sticky;top:0;z-index:2}#workspace{display:block}#chat-pane{min-width:0}#terminal-pane{display:none;background:#111827;color:#e5e7eb;padding:14px;min-width:0;min-height:0}body.split #workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);height:calc(100dvh - 68px)}body.split #terminal-pane{display:flex;flex-direction:column;gap:10px}body.split #chat-pane{overflow:auto;position:relative;display:flex;flex-direction:column}body.split main{padding-bottom:24px;flex:1;width:100%}body.split footer{position:sticky;bottom:0;padding:14px;width:100%}body.split.vertical #workspace{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) minmax(0,1fr)}#terminal-screen{flex:1;min-height:0;overflow:hidden}#terminal-actions{display:flex;gap:8px;flex-wrap:wrap}#terminal-actions button{font-size:12px;padding:7px}#terminal-status{font-size:13px}#terminal-help{font-size:12px;color:#aebad0;margin:0}header nav{display:flex;align-items:center;gap:8px}header button{font-size:13px;padding:8px}#terminal-error{color:#fca5a5;font-size:13px;white-space:pre-wrap}@media(max-width:700px){body.split #workspace{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) minmax(0,1fr)}}
-
-#terminal-divider{display:none;background:#d9e0ec;touch-action:none;outline-offset:-2px}body.split #terminal-divider{display:block;cursor:col-resize}body.split #workspace{grid-template-columns:minmax(0,var(--chat-size,50fr)) 8px minmax(0,var(--terminal-size,50fr))}body.split.vertical #workspace{grid-template-columns:1fr;grid-template-rows:minmax(0,var(--chat-size,50fr)) 8px minmax(0,var(--terminal-size,50fr))}body.split.vertical #terminal-divider{cursor:row-resize}#terminal-divider:hover,#terminal-divider:focus-visible{background:#7c9bd9}body.terminal-resizing{user-select:none}@media(max-width:700px){body.split #workspace{grid-template-columns:1fr;grid-template-rows:minmax(0,var(--chat-size,50fr)) 8px minmax(0,var(--terminal-size,50fr))}body.split #terminal-divider{cursor:row-resize}}
-#waiting{margin:12px 0;padding:12px;border:1px solid #d9e0ec;border-radius:12px;background:#fff}#waiting:empty{display:none}.queued{display:flex;align-items:center;gap:8px;margin:8px 0}.queued span{flex:1;white-space:pre-wrap;overflow-wrap:anywhere}.queued button{font-size:12px;padding:6px}.progress{max-height:160px;overflow:auto;white-space:pre-wrap}.stop{background:#a43c35;margin:8px 0}#send{width:44px;height:44px;flex:0 0 44px;padding:0;display:grid;place-items:center;border-radius:12px}#send svg{display:block}
-
-#browser-pane{display:none;position:fixed;right:0;top:68px;bottom:0;width:55vw;background:#fff;border-left:1px solid #d9e0ec;padding:12px;z-index:3;overflow:auto}body.browser-visible #browser-pane{display:block}body.browser-visible #workspace{width:45vw}body.browser-visible footer{width:45vw}.browser-toolbar,#browser-input{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}.browser-toolbar input{flex:1;min-width:130px}#browser-pane input,#browser-pane select{font:inherit;padding:8px;border:1px solid #ccd6e5;border-radius:6px}#browser-pane button{font-size:12px;padding:7px 10px}#browser-image{width:100%;height:auto;display:block;outline-offset:2px}#browser-status{font-size:13px;margin:8px 0}#browser-error{color:#a43c35;white-space:pre-wrap}#browser-text{flex:1;min-width:120px}body.browser-stacked #workspace,body.browser-stacked footer{width:100%}body.browser-stacked #browser-pane{width:100%;top:50dvh;border-top:2px solid #d9e0ec}body.browser-stacked #workspace{height:calc(50dvh - 68px);overflow:auto}body.browser-stacked footer{position:sticky}@media(max-width:700px){body.browser-visible #workspace,body.browser-visible footer{width:100%}body.browser-visible #browser-pane{top:50dvh;width:100%}body.browser-visible #workspace{height:calc(50dvh - 68px);overflow:auto}body.browser-visible footer{position:sticky}}
-#browser-stage{position:relative;overflow:hidden}#browser-image{cursor:none}.browser-pointer{position:absolute;pointer-events:none;z-index:1;color:#2563eb;transform:translate(-1px,-1px)}.browser-pointer[hidden]{display:none}.browser-pointer svg{display:block;fill:currentColor;stroke:white;stroke-width:1.5}.browser-pointer span{display:block;background:currentColor;border-radius:5px;padding:2px 5px;font-size:11px;white-space:nowrap}.browser-pointer span{color:white;background:#2563eb}#browser-pointer-agent{color:#c65b0b}#browser-pointer-agent span{background:#c65b0b}.browser-pointer[data-active="false"]{opacity:.6}
-#browser-tabs{display:flex;gap:5px;flex:1;overflow-x:auto;min-width:0}.browser-tab{display:flex;align-items:center;gap:2px;flex:0 0 auto;max-width:220px;border:1px solid #d9e0ec;border-radius:8px;background:#f3f5fa}.browser-tab button{background:transparent;color:#40506b;border-radius:6px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}.browser-tab [role="tab"][aria-selected="true"]{background:#2b5dc9;color:white}.browser-tab [role="tab"]{flex:1;min-width:0}.browser-tab .browser-tab-close{padding:7px;flex:0 0 28px;min-width:28px;text-overflow:clip}#browser-new-tab{white-space:nowrap}
-#terminal-tabs{display:flex;gap:6px;overflow-x:auto;flex-shrink:0}#terminal-tabs button{background:#283448;color:#e5e7eb;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:200px;font-size:12px;padding:7px 10px;flex:0 0 auto}#terminal-tabs [aria-selected="true"]{background:#2b5dc9}
-.md{overflow-wrap:anywhere;line-height:1.6;white-space:normal}.md pre{white-space:pre}.md>:first-child{margin-top:0}.md>:last-child{margin-bottom:0}.md p{margin:.5em 0}.md li>p{margin:.15em 0}.md h3,.md h4,.md h5,.md h6{margin:.9em 0 .4em;line-height:1.3}.md ul,.md ol{margin:.5em 0;padding-left:1.6em}.md code{background:#eef1f6;border-radius:4px;padding:.1em .35em;font:13px ui-monospace,monospace}.md pre{background:#111827;color:#e5e7eb;border-radius:8px;padding:10px 12px;overflow:auto;margin:.6em 0}.md pre code{background:none;padding:0;color:inherit}.md blockquote{margin:.6em 0;padding:.1em 12px;border-left:3px solid #c4cce0;color:#52627f}.md hr{border:0;border-top:1px solid #d9e0ec;margin:1em 0}.md-table{overflow-x:auto;margin:.6em 0}.md table{border-collapse:collapse}.md th,.md td{border:1px solid #d9e0ec;padding:5px 10px}.md th{background:#f3f5fa}
-</style>
-<header><h1>Tatsuta</h1><nav><button id="show-browser" type="button" aria-expanded="false" aria-controls="browser-pane">ブラウザ</button><button id="show-terminal" type="button" aria-expanded="false" aria-controls="terminal-pane">ターミナル</button><a href="/settings" aria-label="設定を開く">設定</a></nav></header>
-<div id="workspace"><section id="chat-pane"><main><div id="empty"><h2>今日は何を進めましょう？</h2><p>相談や依頼を、そのまま話しかけてください。</p></div><section id="waiting" aria-label="待機メッセージ"></section><div id="messages" role="log" aria-label="会話"></div></main>
-<footer><div id="error" role="alert"></div><form id="composer"><div id="previews" aria-label="送信前の添付ファイル" aria-live="polite"></div><button id="attach" type="button" aria-label="ファイルを添付">＋</button><input id="files" type="file" multiple hidden><textarea id="message" rows="2" placeholder="Tatsutaにメッセージを送る" aria-label="メッセージ" maxlength="20000"></textarea><button id="send" type="submit" aria-label="送信" title="送信"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg></button></form><p id="hint">画像・ファイルを貼り付け・ドロップできます · Enterで送信 · Shift + Enterで改行</p></footer></section><div id="terminal-divider" role="separator" tabindex="0" aria-label="ターミナルのサイズ変更" aria-valuemin="15" aria-valuemax="85" aria-valuenow="50"></div><aside id="terminal-pane" aria-label="共有ターミナル"><div id="terminal-status" role="status">接続していません</div><div id="terminal-tabs" role="tablist" aria-label="ターミナルのタブ"></div><div id="terminal-actions"><button id="terminal-open">＋ 新しいターミナル</button><button id="terminal-take">自分で操作する</button><button id="terminal-give">Tatsutaに操作を渡す</button><button id="terminal-layout">上下に分割</button><button id="terminal-close">このタブを終了</button><button id="terminal-hide">非表示で続行</button></div><p id="terminal-help">ユーザー操作中の出力はTatsutaに共有されません。秘密情報はチャットに書かず、ここで入力してください。入力を完了し、入力欄に秘密情報が残っていない状態で操作を返してください。開始済みのコマンドは切り替え後も動きます。</p><div id="terminal-error" role="alert"></div><div id="terminal-screen"></div></aside></div>
-<aside id="browser-pane" aria-label="共有ブラウザ">
-<div class="browser-toolbar"><div id="browser-tabs" role="tablist" aria-label="ブラウザのタブ"></div><button id="browser-new-tab" aria-label="新しいタブ">＋ 新しいタブ</button></div>
-<div class="browser-toolbar"><button id="browser-open">起動</button><button id="browser-back" aria-label="戻る">←</button><button id="browser-forward" aria-label="進む">→</button><button id="browser-reload">再読込</button><input id="browser-url" type="url" placeholder="https://example.com" aria-label="移動先URL"><button id="browser-go">移動</button></div>
-<div class="browser-toolbar"><button id="browser-take">自分で操作する</button><button id="browser-give">Tatsutaに操作を渡す</button><button id="browser-layout">上下に分割</button><button id="browser-close">終了</button><button id="browser-hide" title="表示を閉じてもブラウザの処理は続きます">非表示で続行</button></div>
-<div id="browser-status" role="status">起動していません</div><p style="font-size:12px">非表示でもTatsutaは作業を続けられます。終了ボタンで全タブを閉じます。画面をクリックして入力欄を選び、下の欄から文字を入力できます。ユーザー操作中のページ内容はTatsutaに共有されません。操作を返すとページ内容を共有します。</p>
-<div id="browser-input"><input id="browser-text" type="password" autocomplete="off" aria-label="ブラウザへの入力" placeholder="選択中の入力欄へ送る文字"><button id="browser-type">入力する</button><select id="browser-key" aria-label="送信するキー"><option>Enter</option><option>Tab</option><option>Shift+Tab</option><option>Backspace</option><option>Escape</option><option>ControlOrMeta+a</option><option>ArrowDown</option><option>ArrowUp</option></select><button id="browser-press">キー送信</button><button id="browser-up">上へ</button><button id="browser-down">下へ</button></div>
-<div id="browser-error" role="alert"></div><div id="browser-stage"><img id="browser-image" tabindex="0" alt="共有Chromiumの画面" hidden><div id="browser-pointer-user" class="browser-pointer" hidden aria-label="ユーザーのポインタ"><svg width="18" height="24" viewBox="0 0 18 24" aria-hidden="true"><path d="M1 1v19l5-5 4 8 4-2-4-8h7Z"/></svg><span>あなた</span></div><div id="browser-pointer-agent" class="browser-pointer" hidden aria-label="Tatsutaのポインタ"><svg width="18" height="24" viewBox="0 0 18 24" aria-hidden="true"><path d="M1 1v19l5-5 4 8 4-2-4-8h7Z"/></svg><span>Tatsuta</span></div></div>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<title>Tatsuta</title>
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#faf9f5" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1f1d1a" media="(prefers-color-scheme: dark)">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Tatsuta">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icons/favicon-64.png?v=2" type="image/png" sizes="64x64">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=3">
+<script src="/theme.js"></script>
+<script src="/viewport.js"></script>
+<link rel="stylesheet" href="/style.css">
+<script src="/markdown.js"></script>
+<script type="module" src="/app.js"></script>
+<script type="module" src="/pwa.js"></script>
+<script type="module" src="/google.js"></script>
+</head>
+<body>
+  <div id="listen-flash" aria-hidden="true"></div>
+<aside id="sidebar" aria-label="チャット一覧">
+  <div class="brand">Tatsuta <span>Chat</span></div>
+  <div id="context" title="">
+    <span id="context-label">コンテキスト —</span>
+    <progress id="context-bar" max="100" value="0" aria-label="コンテキスト使用量"></progress>
+  </div>
+  <button id="nav-main" class="thread" type="button" aria-current="page">💬 メインチャット</button>
+  <h2>作業スレッド（プロジェクト）</h2>
+  <nav id="threads"></nav>
+  <details id="models"><summary>モデル設定</summary><dl id="model-list"></dl></details>
+  <button id="open-reminders" class="thread" type="button">⏰ リマインダー</button>
+  <button id="open-memories" class="thread" type="button">🧠 記憶</button>
+  <button id="open-browser" class="thread" type="button">🌐 ブラウザ</button>
+  <button id="open-settings" class="thread" type="button">⚙ 設定</button>
+  <button id="open-terminal" class="thread" type="button">⌨ ターミナル</button>
+  <a id="open-management" class="thread" href="/settings">🗂 プロジェクト・ワーカー管理</a>
 </aside>
-<script>
-const $=id=>document.getElementById(id);let signature='',sending=false,blocked=false,pending=null,editing=null;let selected=new Set(),queueSignature='';
-async function api(path,method='GET',body){const r=await fetch(path.startsWith('/')?path:'/api/chat/'+path,{method,headers:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});if(r.status===401)location.reload();const data=await r.json();if(!r.ok)throw Error(data.error||r.statusText);return data}
-function el(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n}
-async function refresh(){const [turns,queue]=await Promise.all([api('messages'),api('queue')]);renderQueue(queue);blocked=turns.some(t=>['planned','running','paused','stopping','stop_failed'].includes(t.status));$('send').disabled=sending||uploading>0;const next=JSON.stringify(turns.map(({checkedAt,...rest})=>rest))+Math.floor(Date.now()/10000);if(next===signature)return;signature=next;const pane=$('chat-pane'),split=document.body.classList.contains('split');const nearBottom=split?pane.scrollTop+pane.clientHeight>=pane.scrollHeight-140:innerHeight+scrollY>=document.body.scrollHeight-140;$('empty').hidden=turns.length>0;const nodes=[];for(const t of turns){const user=el('div',t.message,'message user');for(const file of t.attachments||[]){const card=el('span',undefined,'attachment');const img=el('img');img.src='/api/chat/uploads/'+encodeURIComponent(file.id);img.alt=file.name;if(isImage(file.name))card.append(img);const link=el('a',file.name);link.href='/api/chat/uploads/'+encodeURIComponent(file.id)+'?download=1';link.download=file.name;card.append(link);user.append(card)}nodes.push(user);const reply=el('div',undefined,'message assistant');reply.append(el('div','Tatsuta','label'));if(t.status==='succeeded'){reply.append(renderMarkdown(t.response));for(const file of t.files||[]){const card=el('span',undefined,'attachment');const url='/api/chat/outputs/'+encodeURIComponent(file.id);if(isImage(file.name)){const img=el('img');img.src=url;img.alt=file.name;card.append(img)}const link=el('a',file.name);link.href=url+'?download=1';link.download=file.name;card.append(link);reply.append(card)}for(const r of t.repositories||[]){if(r.status==='waiting'){const card=el('div',undefined,'confirm');card.append(el('div','開発用のGitHubリポジトリも作成しますか？'));card.append(el('small','所有者：'+(r.owner||'未設定')+' ／ 非公開で作成'));const name=el('input');name.placeholder='リポジトリ名（半角英数字・ハイフン）';name.value=r.name||'';name.setAttribute('aria-label','リポジトリ名');card.append(name);for(const [decision,label] of [['create','作成する'],['skip','今回は作らない']]){const b=el('button',label,decision==='skip'?'skip':'');b.onclick=async()=>{b.disabled=true;try{await api('/api/github/requests/'+r.id,'POST',{decision,name:name.value,owner:r.owner});await refresh()}catch(e){$('error').textContent=e.message}finally{b.disabled=false}};card.append(b)}reply.append(card)}else if(r.status==='created'){const a=el('a','GitHubリポジトリを開く');a.href=r.url;a.target='_blank';a.rel='noopener noreferrer';reply.append(a)}else if(r.status==='unknown')reply.append(el('p','GitHubへの作成要求の結果を確認できませんでした。重複作成を避けるためGitHubで確認してください。','state'));else if(r.status==='declined')reply.append(el('p','リポジトリの作成は見送りました。','state'));else reply.append(el('p','リポジトリを作成しています…','state'))}}else{reply.append(el('div',t.status==='stop_failed'?'停止を確認できません。実行先の確認が必要です。':t.status==='stopping'?'処理を停止しています…':t.status==='stopped'?'処理を停止しました。待機列は保留中です。':t.status==='failed'?'返信できませんでした。':t.status==='paused'?'返信が停止しています。':'考えています…','state'));if(t.error)reply.append(el('div',t.error,'state'));if(['planned','paused'].includes(t.status)&&!t.uncertain&&!t.active){const b=el('button','返信を再開','retry');b.onclick=async()=>{b.disabled=true;try{await api('messages/'+t.id+'/resume','POST',{});await refresh()}catch(e){$('error').textContent=e.message}finally{b.disabled=false}};reply.append(b)}}if(t.active||['planned','running','paused','stop_failed','stopping'].includes(t.status)){const stop=el('button','処理を停止','stop');stop.onclick=async()=>{stop.disabled=true;try{await api('messages/'+t.id+'/stop','POST',{});await refresh()}catch(e){$('error').textContent=e.message}finally{stop.disabled=false}};reply.append(stop)}
-if(t.progress?.length){const details=el('details',undefined,'state');details.open=t.active||['running','planned'].includes(t.status);details.append(el('summary','処理の経過'));const log=el('div',undefined,'progress');for(const event of t.progress.slice(-12))log.append(el('div',new Date(event.created_at).toLocaleTimeString('ja-JP')+' '+event.message));details.append(log);reply.append(details);requestAnimationFrame(()=>{log.scrollTop=log.scrollHeight})}if(t.active){const checked=t.checkedAt?new Date(t.checkedAt):null;const age=checked?Math.floor((Date.now()-checked.getTime())/1000):null;reply.append(el('div',checked?'実行先の最終確認：'+checked.toLocaleTimeString('ja-JP')+(age>30?'（'+age+'秒間更新なし。状況を確認中です）':''):'実行先への接続を確認しています…','state'))}nodes.push(reply)}$('messages').replaceChildren(...nodes);if(nearBottom||sending||turns.some(t=>t.active)){if(split)pane.scrollTo({top:pane.scrollHeight,behavior:'smooth'});else scrollTo({top:document.body.scrollHeight,behavior:'smooth'})}}
-function isImage(name){return /\.(png|jpe?g|gif|webp|bmp|avif)$/i.test(name)}
-let files=[],uploading=0,uploadConfig;
-function updateComposer(){ $('send').disabled=sending||uploading>0;$('send').setAttribute('aria-label',editing?'編集を保存':'送信');$('send').title=editing?'編集を保存':'送信';$('message').readOnly=sending;$('attach').disabled=sending;const nodes=files.map(file=>{const card=el('div',undefined,'attachment'),img=el('img'),remove=el('button','削除');img.src='/api/chat/uploads/'+encodeURIComponent(file.id);img.alt=file.name;remove.type='button';remove.disabled=sending;remove.setAttribute('aria-label',file.name+'を削除');remove.onclick=()=>{files=files.filter(f=>f.id!==file.id);pending=null;updateComposer()};if(isImage(file.name))card.append(img);card.append(el('span',file.name),remove);return card});$('previews').replaceChildren(...nodes)}
-async function addFiles(incoming){if(sending)return;uploading++;updateComposer();$('error').textContent='';const errors=[];try{uploadConfig ||= await api('/api/chat/upload-config');for(const file of incoming){if(files.length>=10){errors.push('ファイルは最大10件まで添付できます');continue}if(file.size>uploadConfig.uploadMaxBytes){errors.push(file.name+': サイズがアップロード上限を超えています');continue}const ext='.'+file.name.split('.').at(-1).toLowerCase();if(uploadConfig.uploadAccept&&!uploadConfig.uploadAccept.split(',').map(x=>x.trim().toLowerCase()).includes(ext)){errors.push(file.name+': 許可されていないファイル形式です');continue}try{const body=new FormData();body.append('file',file);const response=await fetch('/api/chat/uploads',{method:'POST',body});const data=await response.json();if(!response.ok)throw Error([data.error||'アップロードできませんでした',...(data.rejected||[]).map(r=>r.name+': '+r.reason)].join(' / '));files.push(...data.files);pending=null;for(const rejected of data.rejected||[])errors.push(rejected.name+': '+rejected.reason)}catch(e){errors.push(file.name+': '+e.message)}}}catch(e){errors.push(e.message)}finally{uploading--;updateComposer();$('error').textContent=errors.join('\n')}}
-// Serialize batches so parallel paste/drop operations cannot exceed the attachment limit.
-let uploads=Promise.resolve();function queueFiles(incoming){uploads=uploads.then(()=>addFiles(incoming))}
-$('attach').onclick=()=>$('files').click();$('files').onchange=e=>{queueFiles([...e.target.files]);e.target.value=''};
-$('message').onpaste=e=>{const images=[...e.clipboardData.items].filter(item=>item.kind==='file').map(item=>item.getAsFile()).filter(Boolean);if(!images.length)return;e.preventDefault();const text=e.clipboardData.getData('text/plain');if(text&&!sending){const input=$('message');input.setRangeText(text,input.selectionStart,input.selectionEnd,'end')}queueFiles(images)};
-for(const type of ['dragover','drop'])document.addEventListener(type,e=>{if(![...e.dataTransfer.types].includes('Files'))return;e.preventDefault();if(type==='dragover'){$('composer').classList.add('dragging');e.dataTransfer.dropEffect=sending?'none':'copy'}else{$('composer').classList.remove('dragging');queueFiles([...e.dataTransfer.files])}});
-document.addEventListener('dragleave',e=>{if(!e.relatedTarget)$('composer').classList.remove('dragging')});
-$('composer').onsubmit=async e=>{e.preventDefault();if(sending||uploading)return;const message=$('message').value.trim(),attachments=files.map(f=>f.id);if(!message&&!attachments.length)return;const content=JSON.stringify({message,attachments});if(!pending||JSON.stringify({message:pending.message,attachments:pending.attachments})!==content)pending={id:crypto.randomUUID(),message,attachments};sending=true;updateComposer();$('error').textContent='';try{if(editing){await api('queue/'+editing,'PUT',{message,attachments});editing=null}else await api('messages','POST',pending);pending=null;$('message').value='';files=[];await refresh()}catch(e){$('error').textContent=e.message}finally{sending=false;updateComposer()}};
-function renderQueue(queue){
-  const key=JSON.stringify(queue);if(key===queueSignature)return;queueSignature=key;
-  const nodes=[el('strong',queue.held?'待機メッセージ（保留中）':'待機メッセージ')];
-  const ids=new Set(queue.messages.map(m=>m.id));selected=new Set([...selected].filter(id=>ids.has(id)));
-  if(editing&&!ids.has(editing)){editing=null;$('error').textContent='編集中のメッセージは待機列から移動しました。入力内容は保持しています。'}
-  for(const m of queue.messages){const row=el('div',undefined,'queued'),check=el('input');check.type='checkbox';check.checked=selected.has(m.id);check.setAttribute('aria-label','待機メッセージを選択');check.onchange=()=>{if(check.checked)selected.add(m.id);else selected.delete(m.id)};
-    const text=el('span',new Date(m.createdAt).toLocaleTimeString('ja-JP')+' '+m.message+(m.attachments.length?' ['+m.attachments.map(a=>a.name).join(', ')+']':''));
-    const edit=el('button','再編集');edit.onclick=async()=>{if($('message').value||files.length){$('error').textContent='入力中の内容を送信または保存してから編集してください';return}try{await api('queue/hold','POST',{});const latest=await api('queue');if(!latest.messages.some(item=>item.id===m.id))throw Error('このメッセージはすでに処理を開始しました');editing=m.id;$('message').value=m.message;files=m.attachments;pending=null;updateComposer();$('message').focus();await refresh()}catch(e){$('error').textContent=e.message}};
-    const del=el('button','削除');del.onclick=()=>deleteQueued([m.id]);row.append(check,text,edit,del);nodes.push(row);
-  }
-  if(queue.messages.length){const del=el('button','選択したメッセージを削除');del.onclick=()=>deleteQueued([...selected]);nodes.push(del)}
-  if(queue.held){const release=el('button','待機列の処理を開始');release.disabled=Boolean(editing);release.onclick=async()=>{try{await api('queue/release','POST',{});await refresh()}catch(e){$('error').textContent=e.message}};nodes.push(release)}
-  if(editing){const cancel=el('button','編集を閉じる');cancel.onclick=()=>{editing=null;$('message').value='';files=[];pending=null;updateComposer();queueSignature='';renderQueue(queue)};nodes.push(cancel)}
-  $('waiting').replaceChildren(...(queue.messages.length||queue.held?nodes:[]));updateComposer();
-}
-async function deleteQueued(ids){try{for(const id of ids){await api('queue/'+id,'DELETE');if(editing===id){editing=null;updateComposer()}}await refresh()}catch(e){$('error').textContent=e.message}}
-$('message').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('composer').requestSubmit()}};
-refresh().catch(e=>{$('error').textContent=e.message});setInterval(()=>refresh().then(()=>{if($('error').textContent.startsWith('状況を取得できません'))$('error').textContent=''}).catch(()=>{$('error').textContent='状況を取得できません。サーバーとの接続を確認しています。'}),2000);
+<div id="scrim" hidden></div>
 
+<div id="app">
+  <div id="notice" role="status" hidden><span></span><button type="button" aria-label="通知を閉じる">×</button></div>
 
-</script><script src="/markdown.js"></script><script src="/terminal.js"></script><script src="/browser.js"></script></html>
+  <div id="due" role="alert" hidden></div>
+  <div id="proactive" role="status" aria-label="Tatsutaからのお知らせ" hidden></div>
+
+  <div id="stage">
+  <header>
+    <button id="menu" type="button" aria-label="チャット一覧を開く" aria-controls="sidebar" aria-expanded="false">☰</button>
+    <div id="companion" data-state="idle">
+      <div class="portrait">
+        <video class="avatar" data-clip="idle" data-loading width="112" height="112" autoplay loop muted playsinline disableremoteplayback aria-label="Tatsuta"></video>
+      </div>
+      <div><strong id="title">Tatsuta</strong><div id="status" role="status">接続しています…</div></div>
+    </div>
+    <div id="corner">
+    <div id="voice-ctl">
+    <button id="voice" type="button" aria-haspopup="menu" aria-expanded="false" aria-pressed="false" data-state="off" aria-label="音声モード：オフ（押すとモードを選択）" title="音声モード：押すと対話モード／ウェイクワードモードを選べます。オンの間にもう一度押すとオフになります。"><svg id="voice-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4"/></svg></button>
+    <div id="voice-menu" role="menu" hidden>
+      <button type="button" role="menuitem" data-mode="talk">対話モード<small>呼びかけ不要で常に聞き取り</small></button>
+      <button type="button" role="menuitem" data-mode="dialogue">ウェイクワードモード<small>「たつた」と呼びかけて入力</small></button>
+    </div>
+    </div>
+    </div>
+  </header>
+
+  <main id="scroller">
+    <div class="column">
+      <section id="empty" hidden>
+        <h1>今日は何を進めましょう？</h1>
+        <p>相談や依頼を、そのまま話しかけてください。</p>
+      </section>
+      <div id="messages" role="log" aria-label="会話"></div>
+      <div id="thread-view" hidden></div>
+    </div>
+  </main>
+  </div>
+
+  <div id="install" hidden><span id="install-text"></span><button id="install-add" type="button">追加</button><button id="install-close" type="button" aria-label="案内を閉じる">×</button></div>
+
+  <footer>
+    <div class="column">
+      <section id="queue" aria-label="待機メッセージ" hidden></section>
+      <div id="error" role="alert"></div>
+      <form id="composer">
+        <div id="previews" aria-live="polite"></div>
+        <button id="attach" type="button" aria-label="ファイルを添付">＋</button>
+        <input id="files" type="file" multiple hidden>
+        <textarea id="message" rows="1" maxlength="20000" placeholder="メッセージを入力" aria-label="メッセージ"></textarea>
+        <button id="mic" type="button" aria-label="音声入力" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg></button>
+        <button id="send" type="submit" aria-label="送信">↑</button>
+      </form>
+      <div id="mic-note" role="status" hidden></div>
+      <button id="tts-stop" type="button" hidden>■ 読み上げを止める</button>
+      <div id="dialogue-note" role="status" hidden></div>
+      <div id="talk-note" role="status" hidden></div>
+      <div id="dialogue-debug" hidden></div>
+      <div id="listen-live" role="status" aria-live="polite" hidden></div>
+      <div id="listen-confirm" hidden><span id="listen-count"></span><button id="listen-send" type="button">今すぐ送信</button><button id="listen-cancel" type="button">キャンセル</button></div>
+    </div>
+  </footer>
+</div>
+
+<div id="browser-float" role="button" tabindex="0" aria-label="ブラウザを拡大" hidden><div id="browser-float-label">ブラウザ（クリックで拡大）</div><img id="browser-float-image" alt="共有ブラウザの小窓"></div>
+
+<dialog id="browser-panel" aria-labelledby="browser-title">
+  <div class="dialog-head"><h2 id="browser-title">共有ブラウザ</h2><button id="bp-toggle" type="button">操作する</button><button id="bp-close" type="button" aria-label="小窓に戻す" title="小窓に戻す">×</button></div>
+  <div id="bp-error" role="alert"></div>
+  <form id="bp-nav" class="bp-toolbar"><button id="bp-back" type="button" aria-label="戻る">←</button><button id="bp-forward" type="button" aria-label="進む">→</button><button id="bp-reload" type="button" aria-label="再読込">⟳</button><input id="bp-url" type="text" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="URL または検索語" aria-label="移動先URL"><button id="bp-go" type="submit">移動</button></form>
+  <div id="bp-stage"><img id="bp-image" tabindex="0" alt="共有ブラウザの画面" hidden><div id="bp-blank" hidden>ページがまだ開かれていません。<br>右上の「操作する」を押してから、<br>上の欄にURLを入力して「移動」を押してください。</div><div id="bp-pointer-user" class="bp-pointer bp-dot" hidden aria-hidden="true"></div><div id="bp-pointer-agent" class="bp-pointer" hidden>Tatsuta</div></div>
+  <div id="bp-scroll" class="bp-toolbar"><button id="bp-up" type="button">↑ 上へ</button><button id="bp-down" type="button">↓ 下へ</button></div>
+</dialog>
+
+<dialog id="terminal-panel" aria-labelledby="terminal-title">
+  <div class="dialog-head"><h2 id="terminal-title">共有ターミナル</h2><button id="tp-hide" type="button" aria-label="閉じる（処理は続きます）" title="閉じても処理は続きます">×</button></div>
+  <div id="tp-tabs" role="tablist" aria-label="ターミナルのタブ"></div>
+  <div class="tp-toolbar"><button id="tp-new" type="button">＋ 新しいタブ</button><button id="tp-take" type="button">自分で操作する</button><button id="tp-give" type="button">Tatsutaに操作を渡す</button><button id="tp-close-tab" type="button">このタブを終了</button></div>
+  <div id="tp-status" role="status"></div>
+  <p id="tp-help">ログインなどで自分が操作している間、その出力はTatsutaに渡しません。終わったら「Tatsutaに操作を渡す」を押してください。</p>
+  <div id="tp-error" role="alert"></div>
+  <div id="tp-screen"></div>
+</dialog>
+
+<dialog id="reminders" aria-labelledby="reminders-title">
+  <form method="dialog" class="dialog-head"><h2 id="reminders-title">リマインダー</h2><button aria-label="リマインダーを閉じる">×</button></form>
+  <section>
+    <ul id="reminder-list"></ul>
+    <p id="reminder-status" class="state" role="status"></p>
+    <p class="state">登録はメインチャットで「明日9時に〇〇を教えて」のように依頼してください。</p>
+  </section>
+  <section>
+    <label class="check"><input id="reminder-notify" type="checkbox">期限が来たら端末に通知する</label>
+    <p id="reminder-notify-status" class="state"></p>
+  </section>
+</dialog>
+
+<dialog id="memories" aria-labelledby="memories-title">
+  <form method="dialog" class="dialog-head"><h2 id="memories-title">記憶</h2><button aria-label="記憶を閉じる">×</button></form>
+  <section>
+    <input id="memory-query" type="search" placeholder="記憶を絞り込む" aria-label="記憶を絞り込む">
+    <ul id="memory-list"></ul>
+    <p id="memory-status" class="state" role="status"></p>
+    <p class="state">会話から自動で抽出します。削除すると今後の返信に使いません。元の会話の記録は残ります。</p>
+  </section>
+</dialog>
+
+<dialog id="settings"aria-labelledby="settings-title">
+  <form method="dialog" class="dialog-head"><h2 id="settings-title">設定</h2><button aria-label="設定を閉じる">×</button></form>
+  <section>
+    <h3>モデル（メイン）</h3>
+    <label>バックエンド<select id="backend"></select></label>
+    <label>モデル<select id="model"></select></label>
+    <label>reasoning（推論の強さ）<select id="reasoning"></select></label>
+    <label>作業場所<select id="workspace"></select></label>
+    <p id="model-status" class="state" role="status"></p>
+    <button id="model-save" type="button">モデル設定を保存</button>
+  </section>
+  <section>
+    <h3>利用状況</h3>
+    <dl id="usage"></dl>
+    <p class="state">利用枠はxangiがログインしているアカウントの値です（非公式API・Codexの利用記録を使用し、最大3分ほど前の値を表示）。Codexは最後に使った時点の値です。送信件数はこのチャットの参考値です。</p>
+  </section>
+  <section id="google">
+    <h3>Google連携（Gmail・カレンダー）</h3>
+    <p id="google-status" class="state" role="status"></p>
+    <details id="google-setup">
+      <summary>OAuthクライアントの設定（初回のみ）</summary>
+      <p class="state">Google Cloudで作成した「デスクトップアプリ」のOAuthクライアントを入力します。手順はGOOGLE-CONNECTORS.mdを参照してください。</p>
+      <label>ダウンロードしたJSONから読み込む<input id="google-json" type="file" accept=".json,application/json"></label>
+      <label>クライアントID<input id="google-client-id" type="text" autocomplete="off" spellcheck="false"></label>
+      <label>クライアントシークレット<input id="google-client-secret" type="password" autocomplete="off"></label>
+      <button id="google-client-save" type="button">保存</button>
+    </details>
+    <label id="google-access-row" class="check"><input id="google-write" type="checkbox">Gmailの下書き作成と予定の登録も許可する</label>
+    <div class="times"><button id="google-connect" type="button">Googleに接続</button><button id="google-disconnect" type="button" hidden>接続を解除</button></div>
+    <div id="google-paste" hidden>
+      <p class="state">許可後に「このサイトにアクセスできません」と表示された場合は、そのページのアドレス全体をここに貼り付けてください。</p>
+      <label>移動先のURL<input id="google-url" type="password" autocomplete="off"></label>
+      <button id="google-complete" type="button">接続を完了</button>
+    </div>
+  </section>
+  <section id="avatar-section">
+    <h3>アバター</h3>
+    <fieldset id="avatar-fields">
+      <label>使うアバター<select id="avatar-select"><option value="default">Tatsuta（標準）</option></select></label>
+      <div id="avatar-edit" hidden>
+        <label>一覧での名前<input id="avatar-rename" type="text" maxlength="30" autocomplete="off"></label>
+        <ul id="avatar-scenes"></ul>
+        <label class="check"><input id="avatar-bust" type="checkbox">待機の動画は上半身を拡大して表示</label>
+        <button id="avatar-delete" type="button">このアバターを削除</button>
+      </div>
+      <label>新しいアバターを追加<span class="times"><input id="avatar-new" type="text" maxlength="30" autocomplete="off" placeholder="名前"><button id="avatar-add" type="button">追加</button></span></label>
+    </fieldset>
+    <p id="avatar-status" class="state" role="status"></p>
+    <p class="state">動画は正方形のMP4（H.264）を推奨、1本20MBまで。未登録の場面は別の場面の動画で代用します。追加したアバターは全端末で共有し、どれを使うかはこのブラウザに保存します。</p>
+  </section>
+  <section>
+    <h3>表示</h3>
+    <label>テーマ<select id="theme"><option value="auto">端末の設定に合わせる</option><option value="light">ライト</option><option value="dark">ダーク</option></select></label>
+    <label>アバターの名前<input id="pref-name" type="text" maxlength="30" autocomplete="off" placeholder="Tatsuta"></label>
+    <label class="check"><input id="pref-avatar" type="checkbox">アバターを表示</label>
+    <label class="check"><input id="pref-tts" type="checkbox">返信を音声で読み上げる（ウェイクワード入力・会話モードがオンのときは常に読み上げます）</label>
+    <label>読み上げの声<select id="tts-voice"></select></label>
+    <label>読み上げの速さ<select id="tts-rate"><option value="0.8">ゆっくり</option><option value="1">ふつう</option><option value="1.25">少し速い</option><option value="1.5">速い</option></select></label>
+    <div class="times"><button id="tts-test" type="button">試し聞き</button></div>
+    <p id="tts-status" class="state" role="status"></p>
+    <p class="state">読み上げはブラウザ内蔵の音声合成を使います（端末によっては提供元のサービスを使う声があります）。読み上げ中は対話モードの聞き取りを止めます。</p>
+    <label class="check"><input id="pref-context" type="checkbox">コンテキスト予算を表示</label>
+  </section>
+  <section>
+    <h3>音声モード（2種類・どちらか一方）</h3>
+    <p class="state"><strong>会話モード</strong>（右上「会話」）：呼びかけ不要で常にマイクを聞き、話し終えたら自動で送信し、返事を読み上げます。読み上げ中に話しかけると読み上げが止まってそのまま聞き取ります。返事を待つ間も話しかけられ、続けて話した内容は1つのメッセージにまとめます。</p>
+    <p class="state"><strong>ウェイクワード入力モード</strong>（右上「ウェイクワード」）：「たつた」と呼ぶと音声入力を始め、文末の言い回しと直前の返信（質問かどうか）から話し終わりを判定し、通常のチャットとして送信します。「たつた」だけを言い、「聞き取り中」と出てから話してください。呼びかけの語は固定です。</p>
+    <p class="state">どちらもオンの間はマイクを使い続け、電池を消費します。ブラウザのマイクの許可が必要です。ウェイクワードの待ち受け音声はこのブラウザ内で処理し外部へ送りません。聞き取りの音声認識は、マイクボタンと同じくブラウザ提供元（Google、Appleなど）のサービスへ送られる場合があります。会話モードの割り込み検出は音量だけを見て、音声は保存・送信しません。</p>
+    <p class="state">ウェイクワードは初回に認識モデル（約52MB）を読み込み、このブラウザに保存します。画面を離れるとオフになり、再読み込みしても自動ではオンになりません。スピーカーで読み上げるとき、割り込みはイヤホン併用か、エコー除去のある端末のほうが確実です。</p>
+  </section>
+  <section>
+    <h3>通知</h3>
+    <label class="check"><input id="notify" type="checkbox">返信の通知</label>
+    <p id="notify-status" class="state"></p>
+    <label class="check"><input id="pref-proactive" type="checkbox">Tatsutaからのお知らせも通知</label>
+    <p class="state">返信や作業の停止、利用枠の残り、今日のまとめを知らせます。画面内の表示はこの設定に関係なく出ます。</p>
+    <h3>先回りの提案</h3>
+    <label class="check"><input id="sg-enabled" type="checkbox">定期的に状況を見て、次の一手を提案する</label>
+    <p class="state">会話・予定・プロジェクト・利用枠を見て、モデルが最大3件を提案し、画面上部に表示します。前回から状況が変わっていないときはモデルを呼びません（呼ぶと利用枠を少し使います）。</p>
+    <div class="times"><label for="sg-interval">確認の間隔</label>
+      <select id="sg-interval" aria-label="提案を確認する間隔"><option value="30">30分</option><option value="60">1時間</option><option value="180">3時間</option><option value="360">6時間</option><option value="720">12時間</option><option value="1440">24時間</option></select></div>
+    <label class="check"><input id="sg-quiet" type="checkbox">静かな時間帯は提案を作らない</label>
+    <div class="times"><input id="sg-quiet-from" type="time" aria-label="提案を止める時間の開始">〜<input id="sg-quiet-to" type="time" aria-label="提案を止める時間の終了"></div>
+    <div class="times"><button id="sg-now" type="button">今すぐ確認</button></div>
+    <p id="sg-status" class="state"></p>
+    <h3>端末通知</h3>
+    <label class="check"><input id="pref-quiet" type="checkbox">静かな時間帯は通知しない</label>
+    <div class="times"><input id="quiet-from" type="time" aria-label="静かな時間の開始">〜<input id="quiet-to" type="time" aria-label="静かな時間の終了"></div>
+    <p id="pref-status" class="state">表示と通知の設定は、このブラウザに保存します。</p>
+  </section>
+</dialog>
+</body>
+</html>

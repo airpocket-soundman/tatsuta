@@ -10,7 +10,7 @@ import { promisify } from 'node:util';
 const COOKIE = 'tatsuta_session';
 const LIFETIME = 30 * 24 * 60 * 60;
 // The only paths served without a login: probes, the login form, the OAuth return (guarded by its state) and icons.
-const open = /^\/(health|login|logout|api\/google\/callback|favicon\.(svg|ico)|apple-touch-icon\.png|assets\/tatsuta(-wave)?\.png)$/;
+const open = /^\/(health|login|logout|api\/google\/callback|favicon\.(svg|ico)|apple-touch-icon\.png)$/;
 
 export const MIN_PASSWORD = 12;
 const MAX_PASSWORD = 200;

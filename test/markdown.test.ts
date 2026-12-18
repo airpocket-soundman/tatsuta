@@ -54,5 +54,5 @@ test('handles nested lists, quotes, and plain text', () => {
 test('index.html loads the renderer and uses it for replies', () => {
   const page = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
   assert.match(page, /\/markdown\.js/);
-  assert.match(page, /renderMarkdown\(t\.response\)/);
+  assert.match(readFileSync(new URL('../public/app.js', import.meta.url), 'utf8'), /renderMarkdown/);
 });

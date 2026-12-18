@@ -6,7 +6,7 @@
 |---|---|
 | 画面の最初の描画 | `theme.js` がCSSより先に背景色・`color-scheme`・`theme-color` を設定（保存済みテーマを優先、`auto` は端末の設定） |
 | JavaScript実行前 | `meta theme-color` をライト／ダーク2本にし、`color-scheme: light dark` を指定 |
-| manifest | `theme.js` が `?theme=dark\|light` を付け、3081がその色の `background_color` を返す（ライト `#faf9f5`、ダーク `#1f1d1a`）。`theme_color` は指定しない（[PWA.md](../../ui-tatsuta/PWA.md) の「Androidのシステムバー」） |
+| manifest | `theme.js` が `?theme=dark\|light` を付け、3081がその色の `background_color` を返す（ライト `#faf9f5`、ダーク `#1f1d1a`）。`theme_color` は指定しない（[PWA.md](UI-PWA.md) の「Androidのシステムバー」） |
 
 ### 残る制約
 

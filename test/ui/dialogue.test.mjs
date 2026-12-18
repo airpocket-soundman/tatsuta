@@ -2,9 +2,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { createUiServer } from './server.mjs';
+import { createUiServer } from './helper.mjs';
 
-const load = async name => import('data:text/javascript,' + encodeURIComponent(await readFile(new URL('./public/' + name, import.meta.url), 'utf8')));
+const load = async name => import('data:text/javascript,' + encodeURIComponent(await readFile(new URL('../../public/' + name, import.meta.url), 'utf8')));
 const { setupMic } = await load('mic.js');
 const { setupDialogue, unsupportedReason } = await load('dialogue.js');
 const { createListenFx } = await load('listen-fx.js');
@@ -204,7 +204,8 @@ test('the server serves the dialogue files, and only the worker may compile code
   t.after(() => ui.close());
   const base = `http://127.0.0.1:${ui.address().port}`;
   const page = await fetch(base + '/');
-  assert.doesNotMatch(page.headers.get('content-security-policy'), /unsafe/);
+  // Styles may be inline (the terminal renderer writes a <style>); scripts never.
+  assert.doesNotMatch(page.headers.get('content-security-policy').replace(/style-src [^;]*/, ''), /unsafe/);
   const pageHtml = await page.text();
   assert.match(pageHtml, /<div id="corner">\s*<div id="voice-ctl">\s*<button id="voice" type="button"[^>]*aria-pressed="false"[\s\S]*?<div id="voice-menu" role="menu" hidden>[\s\S]*?data-mode="talk"[\s\S]*?data-mode="dialogue"/);
   assert.doesNotMatch(pageHtml, /voice-switch|id="dialogue"|id="talk"|ウェイクワード オフ|会話 オフ/);
@@ -213,10 +214,12 @@ test('the server serves the dialogue files, and only the worker may compile code
     assert.equal(response.status, 200, path);
     assert.match(response.headers.get('content-type'), /^text\/javascript/);
   }
-  // The assets themselves are built by the Dockerfile.
-  const dockerfile = await readFile(new URL('./Dockerfile', import.meta.url), 'utf8');
-  assert.match(dockerfile, /COPY --from=wake \/wake \.\/wake/);
-  assert.equal(dockerfile.match(/sha256sum -c/g).length, 2);
+  // The assets themselves are fetched by scripts/fetch-wake.mjs, which the Dockerfile runs.
+  const dockerfile = await readFile(new URL('../../Dockerfile', import.meta.url), 'utf8');
+  assert.match(dockerfile, /RUN node scripts\/fetch-wake\.mjs/);
+  assert.match(dockerfile, /COPY --from=wake \/build\/wake \.\/wake/);
+  const fetcher = await readFile(new URL('../../scripts/fetch-wake.mjs', import.meta.url), 'utf8');
+  assert.equal(fetcher.match(/'[0-9a-f]{64}'/g).length, 2);
 });
 
 test('a partial hypothesis containing the wake word wakes, and debug text is reported', async () => {

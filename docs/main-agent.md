@@ -45,7 +45,7 @@ HTTPのMCP接続先は `/api/mcp`。stdio接続は `npm run mcp` または `node
   "mcpServers": {
     "tatsuta-main": {
       "command": "node",
-      "args": ["/absolute/path/to/xangi-agentic-wrapper/src/mcp.ts"],
+      "args": ["/absolute/path/to/tatsuta/src/mcp.ts"],
       "env": {"TATSUTA_WRAPPER_URL": "http://127.0.0.1:3080", "TATSUTA_AUTH_TOKEN": "<ログインに使うパスワード>"}
     }
   }

@@ -60,7 +60,7 @@ tailscale serve --bg 3081      # https://<PC名>.<tailnet>.ts.net/ で開ける
 tailscale serve status
 ```
 
-この画面に認証はないため、tailnetに入れる端末は誰でも操作できます。`tailscale funnel`（インターネット公開）は使わないでください。
+（当時の記述。現在は本体のログインが必要です。）`tailscale funnel`（インターネット公開）は使わないでください。
 
 ## 確認手順（未実施）
 

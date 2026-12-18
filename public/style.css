@@ -13,7 +13,8 @@ a{color:var(--accent)}
 .brand{font-weight:700;font-size:19px;padding:4px 8px 10px}.brand span{color:var(--accent);font-weight:400}
 #sidebar h2{font-size:11px;color:var(--muted);margin:12px 8px 2px}
 #threads{flex:1;overflow-y:auto;min-height:0}
-.thread{display:block;width:100%;text-align:left;border:0;background:transparent;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;flex:none}
+.thread{display:block;box-sizing:border-box;color:inherit;text-decoration:none;font:inherit;width:100%;text-align:left;border:0;background:transparent;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;flex:none}
+a.thread{padding:6px 12px;border-radius:10px}
 .thread:hover,.thread[aria-current="page"]{background:var(--hover)}
 .sub{padding-left:20px;font-size:14px}
 #models{font-size:12px;color:var(--muted);max-height:40%;overflow:auto;padding:0 8px}
@@ -278,3 +279,20 @@ body.no-avatar #stage{--top:96px}
 #bp-blank small{display:block;font-size:12px}
 #bp-stage{min-height:200px}
 .bp-dot{width:12px;height:12px;padding:0;border-radius:50%;margin:-6px 0 0 -6px;border:2px solid #fff;box-shadow:0 0 4px #0008}
+
+/* Shared terminal overlay */
+#terminal-panel{width:min(1100px,calc(100vw - 16px));height:calc(100dvh - 16px);max-width:none;max-height:none;background:#111827;color:#e5e7eb;border:1px solid var(--line);border-radius:16px;padding:0 14px 14px}
+#terminal-panel[open]{display:flex;flex-direction:column;gap:8px}
+#terminal-panel::backdrop{background:#0008}
+#terminal-panel .dialog-head{background:#111827}#terminal-panel .dialog-head h2{color:#e5e7eb}
+#terminal-panel button{font-size:13px;padding:6px 10px;background:#283448;color:#e5e7eb;border-color:#3b4a63}
+#terminal-panel button:disabled{opacity:.45}
+#tp-hide{margin-left:auto}
+#tp-tabs{display:flex;gap:6px;overflow-x:auto;flex:none}
+#tp-tabs button{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:200px;flex:0 0 auto}
+#tp-tabs [aria-selected="true"]{background:#2b5dc9}
+.tp-toolbar{display:flex;gap:6px;flex-wrap:wrap;flex:none}
+#tp-status{font-size:13px}
+#tp-help{font-size:12px;color:#aebad0;margin:0}
+#tp-error{color:#fca5a5;font-size:13px;white-space:pre-wrap}
+#tp-screen{flex:1;min-height:200px;overflow:hidden}

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-const load = async name => import('data:text/javascript,' + encodeURIComponent(await readFile(new URL('./public/' + name, import.meta.url), 'utf8')));
+const load = async name => import('data:text/javascript,' + encodeURIComponent(await readFile(new URL('../../public/' + name, import.meta.url), 'utf8')));
 const { createTts, speakable, chunks, pickVoice } = await load('tts.js');
 const { setupDialogue } = await load('dialogue.js');
 const settle = () => new Promise(resolve => setImmediate(resolve));

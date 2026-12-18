@@ -11,6 +11,7 @@ import { setupReminders } from './reminders.js';
 import { setupProactive } from './proactive.js';
 import { setupMemory } from './memory.js';
 import { setupBrowserPanel } from './browser-panel.js';
+import { setupTerminalPanel } from './terminal-panel.js';
 import { setupAvatars } from './avatars.js';
 
 const $ = id => document.getElementById(id);
@@ -583,6 +584,7 @@ $('open-reminders').addEventListener('click', () => menu(false));
 setupMemory({ api });
 $('open-memories').addEventListener('click', () => menu(false));
 setupBrowserPanel({ api });
+setupTerminalPanel();
 $('open-browser').addEventListener('click', () => menu(false));
 
 updateComposer();

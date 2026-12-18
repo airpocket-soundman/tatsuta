@@ -55,7 +55,7 @@ test('Tatsuta offers no browser tool of its own and tells the agent to use xangi
   assert.match(prompt, /schedule_\*/);
 });
 
-test('the 3080 pane has no small window (it lives in ui-tatsuta) and forwards a viewport request untouched', async t => {
+test('the browser panel forwards a viewport request untouched', async t => {
   const seen: unknown[] = [];
   const xangi = createServer(async (req, res) => {
     const chunks: Buffer[] = []; for await (const chunk of req) chunks.push(chunk);
@@ -66,7 +66,6 @@ test('the 3080 pane has no small window (it lives in ui-tatsuta) and forwards a 
   const app = createApp(':memory:', await listen(xangi));
   const base = await listen(app.server);
   t.after(() => { app.server.close(); xangi.close(); });
-  assert.doesNotMatch(await (await fetch(base + '/')).text(), /id="browser-float"/);
   await fetch(base + '/api/browser/open', { method: 'POST', body: JSON.stringify({ viewport: { mobile: true, width: 390, height: 780 } }) });
   assert.deepEqual(seen, [{ viewport: { mobile: true, width: 390, height: 780 } }]);
 });

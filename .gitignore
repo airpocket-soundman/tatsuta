@@ -6,7 +6,7 @@ data/
 *.sqlite
 *.tar.gz
 .tatsuta/
-ui-tatsuta/avatars/
+data/avatars/
 *.sqlite-*
 *.db
 *.tgz
@@ -18,3 +18,5 @@ ui-tatsuta/avatars/
 client_secret*.json
 workspace/
 __pycache__/
+wake/
+public/media/*.mp4

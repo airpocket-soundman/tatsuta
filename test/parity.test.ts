@@ -7,19 +7,17 @@ import { createApp } from '../src/server.ts';
 import { Outputs } from '../src/outputs.ts';
 import { XangiSchedules } from '../src/schedules.ts';
 import { XangiClient } from '../src/executor.ts';
-import { createUiServer } from '../ui-tatsuta/server.mjs';
 
 const password = 'test-password-0123456789abcdef';
 async function listen(server: any) { server.listen(0, '127.0.0.1'); await once(server, 'listening'); return `http://127.0.0.1:${server.address().port}`; }
 const close = (server: any) => new Promise<void>(resolve => { server.closeAllConnections(); server.close(() => resolve()); });
 const form = (value: Record<string, string>) => ({ method: 'POST', redirect: 'manual' as const, body: new URLSearchParams(value) });
 
-test('a password protects 3080 and, through it, 3081', async () => {
+test('a password protects every screen and API', async () => {
   const app = createApp(':memory:', 'http://127.0.0.1:1', { password });
   const base = await listen(app.server);
-  const ui = createUiServer(base), uiBase = await listen(ui);
   try {
-    for (const url of [base, uiBase]) {
+    for (const url of [base]) {
       assert.equal((await fetch(url + '/api/chat/messages')).status, 401);
       assert.equal((await fetch(url + '/api/chat/messages', { method: 'POST', body: '{}' })).status, 401);
       assert.match(await (await fetch(url + '/login')).text(), /action="\/login"/);
@@ -29,11 +27,12 @@ test('a password protects 3080 and, through it, 3081', async () => {
     const page = await fetch(base + '/');
     assert.equal(page.status, 401);
     assert.match(await page.text(), /action="\/login"/);
-    // The 3081 shell carries no data; its script moves to the login page when the API answers 401.
-    assert.match(await (await fetch(uiBase + '/app.js')).text(), /status === 401\) location\.assign\('\/login'\)/);
+    for (const path of ['/', '/app.js', '/terminal-panel.js', '/settings']) assert.equal((await fetch(base + path)).status, 401, path);
+    // The browser fetches the manifest and its icons without cookies.
+    assert.equal((await fetch(base + '/manifest.webmanifest')).status, 200);
     for (const path of ['/api/mcp', '/api/github/requests/x', '/api/terminal/open'])
       assert.equal((await fetch(base + path, { method: 'POST', body: '{}' })).status, 401);
-    const login = await fetch(uiBase + '/login', form({ password, next: '//evil.example' }));
+    const login = await fetch(base + '/login', form({ password, next: '//evil.example' }));
     assert.equal(login.status, 303);
     assert.equal(login.headers.get('location'), '/');
     const cookie = login.headers.get('set-cookie')!;
@@ -41,14 +40,14 @@ test('a password protects 3080 and, through it, 3081', async () => {
     assert.ok(!cookie.includes(password));
     const headers = { cookie: cookie.split(';')[0] };
     assert.equal((await fetch(base + '/api/chat/messages', { headers })).status, 200);
-    assert.equal((await fetch(uiBase + '/api/chat/messages', { headers })).status, 200);
+    assert.equal((await fetch(base + '/', { headers })).status, 200);
     assert.equal((await fetch(base + '/api/chat/messages', { headers: { Authorization: 'Bearer ' + password } })).status, 200);
     // A tampered or expired cookie is refused.
     assert.equal((await fetch(base + '/api/chat/messages', { headers: { cookie: headers.cookie + 'x' } })).status, 401);
     assert.equal((await fetch(base + '/api/chat/messages', { headers: { cookie: 'tatsuta_session=1.abc' } })).status, 401);
     const logout = await fetch(base + '/logout', { method: 'POST', redirect: 'manual', headers });
     assert.match(logout.headers.get('set-cookie')!, /Max-Age=0/);
-  } finally { await close(ui); await close(app.server); app.registry.db.close(); }
+  } finally { await close(app.server); app.registry.db.close(); }
   assert.throws(() => createApp(':memory:', 'http://127.0.0.1:1', { password: 'short' }), /24文字以上/);
 });
 

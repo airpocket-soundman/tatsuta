@@ -23,10 +23,12 @@ import { connectorFromEnv, GoogleLink } from './google.ts';
 import { Auth } from './auth.ts';
 import { Outputs } from './outputs.ts';
 import { XangiSchedules } from './schedules.ts';
+import { createUi, openPaths } from './ui.ts';
+import { tmpdir } from 'node:os';
 
-export function createApp(dbPath: string, xangiUrl: string, options: {authToken?:string;password?:string;extension?:boolean;memory?:boolean|{timeoutMs?:number;pollMs?:number};suggestions?:{timeoutMs?:number;pollMs?:number;clock?:()=>number}} = {}) {
+export function createApp(dbPath: string, xangiUrl: string, options: {avatarDir?:string;authToken?:string;password?:string;extension?:boolean;memory?:boolean|{timeoutMs?:number;pollMs?:number};suggestions?:{timeoutMs?:number;pollMs?:number;clock?:()=>number}} = {}) {
   const prefix=options.extension?'/api/extensions/tatsuta/service':'';
-  const render=(source:string)=>prefix?source.replace(/(["'`])\/(api|settings|assets|vendor|favicon|apple-touch-icon|terminal\.js|browser\.js)/g, '$1'+prefix+'/$2').replace(/(href=["'])\/(["'])/g,'$1'+prefix+'/$2'):source;
+  const render=(source:string)=>prefix?source.replace(/(["'`])\/(api|settings|vendor|favicon|apple-touch-icon|icons|theme\.js|admin\.css)/g, '$1'+prefix+'/$2').replace(/(href=["'])\/(["'])/g,'$1'+prefix+'/$2'):source;
   const registry = new WorkerRegistry(dbPath);
   // In extension mode the host authenticates every request with its own bearer token.
   // An empty `password` asks for one on first access; only omitting it (embedding, tests) leaves login off.
@@ -57,6 +59,9 @@ export function createApp(dbPath: string, xangiUrl: string, options: {authToken?
   const extractor = options.memory ? new MemoryExtractor(management, memories, { client,
     backend: process.env.MEMORY_EXTRACTION_BACKEND, model: process.env.MEMORY_EXTRACTION_MODEL,
     reasoning: process.env.MEMORY_EXTRACTION_REASONING, ...(typeof options.memory==='object'?options.memory:{}) }) : undefined;
+  // Avatars added from the main screen are kept beside the database.
+  const ui = createUi({ prefix, frameAncestors: options.extension ? "'self'" : "'none'",
+    avatarDir: options.avatarDir ?? process.env.AVATAR_DIR ?? (dbPath === ':memory:' ? join(tmpdir(), 'tatsuta-avatars') : join(dirname(dbPath), 'avatars')) });
   const chat = new Chat(management, tools, executor, {}, { store: memories, extractor }, outputs);
   const readUsage = xangiUsage(xangiUrl);
   const suggestions = new Suggestions(management, { client, usage: readUsage, busy: () => chat.history().some(t => t.active || ['planned','running','paused','stopping','stop_failed'].includes(t.status)) || chat.queue.list().length > 0,
@@ -86,7 +91,9 @@ export function createApp(dbPath: string, xangiUrl: string, options: {authToken?
       res.setHeader('X-Content-Type-Options','nosniff');
       if(req.method==='GET'&&url.pathname==='/health')return send(200,{schemaVersion:2,id:'tatsuta',ready:true});
       if (req.headers.origin && new URL(req.headers.origin).host !== req.headers.host) return send(403, { error: '別サイトからの操作は許可されません' });
+      if (openPaths.test(url.pathname) && await ui(req,res,url)) return;
       if (auth && await auth.handle(req,res,url)) return;
+      if (await ui(req,res,url)) return;
       if (await outputs.handle(req,res,url.pathname)) return;
       if (await attachments.handle(req,res,url.pathname)) return;
       let body: any = {};
@@ -113,15 +120,9 @@ export function createApp(dbPath: string, xangiUrl: string, options: {authToken?
         '/vendor/xterm.js':'@xterm/xterm/lib/xterm.js','/vendor/xterm.css':'@xterm/xterm/css/xterm.css',
         '/vendor/fit.js':'@xterm/addon-fit/lib/addon-fit.js',
       };
-      if(req.method==='GET'&&url.pathname==='/markdown.js'){
-        res.writeHead(200,{'Content-Type':'text/javascript','Cache-Control':'no-store'});
-        return res.end(readFileSync(new URL('../public/markdown.js',import.meta.url),'utf8'));
-      }
-      if(req.method==='GET'&&(Object.hasOwn(vendor,url.pathname)||['/terminal.js','/browser.js'].includes(url.pathname))){
+      if(req.method==='GET'&&Object.hasOwn(vendor,url.pathname)){
         res.writeHead(200,{'Content-Type':url.pathname.endsWith('.css')?'text/css':'text/javascript','Cache-Control':'no-store'});
-        const controller=['/terminal.js','/browser.js'].includes(url.pathname);
-        const source=readFileSync(new URL(controller?'../public'+url.pathname:'../node_modules/'+vendor[url.pathname],import.meta.url),'utf8');
-        return res.end(controller?render(source):source);
+        return res.end(readFileSync(new URL('../node_modules/'+vendor[url.pathname],import.meta.url),'utf8'));
       }
       if(url.pathname==='/api/terminal/tabs'&&req.method==='GET')return send(200,terminal.list('user'));
       if(url.pathname==='/api/terminal/select'&&req.method==='POST')return send(200,terminal.select('user',body.id));
@@ -139,10 +140,6 @@ export function createApp(dbPath: string, xangiUrl: string, options: {authToken?
       const icons: Record<string,string> = {'/favicon.svg':'image/svg+xml','/favicon.ico':'image/x-icon','/apple-touch-icon.png':'image/png'};
       if(req.method==='GET'&&Object.hasOwn(icons,url.pathname)){
         res.writeHead(200,{'Content-Type':icons[url.pathname],'Cache-Control':'public,max-age=3600'});
-        return res.end(readFileSync(new URL('../public'+url.pathname,import.meta.url)));
-      }
-      if(req.method==='GET'&&['/assets/tatsuta.png','/assets/tatsuta-wave.png'].includes(url.pathname)){
-        res.writeHead(200,{'Content-Type':'image/png','Cache-Control':'public,max-age=3600'});
         return res.end(readFileSync(new URL('../public'+url.pathname,import.meta.url)));
       }
       if(url.pathname==='/api/reminders'&&req.method==='GET')return send(200,reminders.list(url.searchParams.get('all')==='true'));
@@ -170,7 +167,7 @@ export function createApp(dbPath: string, xangiUrl: string, options: {authToken?
         if(req.method==='PUT'){chat.queue.edit(parts[3],body.message,attachments.resolve(body.attachments||[]));return send(200,{ok:true})}
       }
       if(req.method==='POST'&&parts.length===5&&parts[1]==='chat'&&parts[2]==='messages'&&parts[4]==='stop')return send(200,await chat.stop(parts[3]));
-      if(parts[0]!=='api'&&!['/','/settings','/settings/main','/settings/projects'].includes(url.pathname)) return send(404,{error:'Not found'});
+      if(parts[0]!=='api'&&!['/settings','/settings/main','/settings/projects'].includes(url.pathname)) return send(404,{error:'Not found'});
       if(url.pathname==='/api/google/callback'&&req.method==='GET'){
         // Redirect at once so the authorization code does not stay in the address bar.
         let outcome='connected';
@@ -182,7 +179,7 @@ export function createApp(dbPath: string, xangiUrl: string, options: {authToken?
       if(url.pathname==='/api/google/status'&&req.method==='GET')return send(200,await google.request('status'));
       // `tool` is deliberately absent: mail and events are reachable only through the tools.
       if(req.method==='POST'&&parts.length===3&&parts[1]==='google'&&['client','connect','callback','disconnect'].includes(parts[2]))
-        return send(200,await google.request(parts[2],body));
+        return send(200,await google.request(parts[2],parts[2]==='connect'?{...body,prefix}:body));
       if (url.pathname==='/api/mcp') {
         if(req.method!=='POST'){res.writeHead(405,{Allow:'POST'});return res.end()}
         const result=await handleMcp(body,management,tools);
@@ -196,9 +193,9 @@ export function createApp(dbPath: string, xangiUrl: string, options: {authToken?
       if(req.method==='GET'&&url.pathname==='/api/github/requests')return send(200,registry.db.prepare('SELECT r.*,p.name AS projectName FROM repository_requests r JOIN worker_projects p ON p.id=r.project_id ORDER BY r.rowid DESC LIMIT 100').all());
       if(req.method==='GET'&&url.pathname==='/api/context/search')return send(200,management.contextSearch({query:url.searchParams.get('query'),projectId:url.searchParams.get('projectId')||undefined,allProjects:url.searchParams.get('allProjects')==='true'}));
       if(req.method==='GET'&&parts.length===3&&parts[1]==='context')return send(200,management.contextGet({id:Number(parts[2]),projectId:url.searchParams.get('projectId')||undefined,allProjects:url.searchParams.get('allProjects')==='true',offset:Number(url.searchParams.get('offset')||0)}));
-      if (req.method === 'GET' && ['/', '/settings','/settings/main','/settings/projects'].includes(url.pathname)) {
+      if (req.method === 'GET' && ['/settings','/settings/main','/settings/projects'].includes(url.pathname)) {
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': `default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data: blob:; frame-ancestors ${options.extension ? "'self'" : "'none'"}` });
-        return res.end(render(readFileSync(new URL(url.pathname === '/' ? '../public/index.html' : url.pathname==='/settings' ? '../public/settings.html' : '../public/management.html', import.meta.url),'utf8')));
+        return res.end(render(readFileSync(new URL(url.pathname==='/settings' ? '../public/settings.html' : '../public/management.html', import.meta.url),'utf8')));
       }
       if (req.method === 'GET' && url.pathname === '/api/chat/messages') return send(200, chat.history());
       if (req.method === 'POST' && url.pathname === '/api/chat/messages') {

@@ -5,7 +5,7 @@ Windowsではアプリ単独起動とテストに対応。managed entrypointの�
 
 ## 依存準備
 
-リポジトリのルートで `npm ci` を実行する。prepareによりLinux用entrypointの実行権限も設定される。
+リポジトリのルートで `npm ci` を実行する。prepareによりLinux用entrypointの実行権限も設定される。音声の対話モードでウェイクワードを使う場合は `npm run wake:fetch` も実行する（約50MBを取得、任意）。
 ブラウザ機能にはxangiの「Xangi Browser」拡張（`xangi-browser`）の起動が必要。Tatsuta自身はChromiumを持たない。
 managed拡張として利用する場合はxangiと同じコンテナ/実行環境からこのリポジトリ、Node.js、依存を参照できるようにする。従来の別コンテナ用Composeだけではmanaged拡張の構成にはならない。
 
@@ -15,7 +15,7 @@ xangiのWeb Chat APIを有効にする。ホストからXANGI_EXTENSION_HOST_URL
 ホストURLが渡されない環境はXANGI_URLを明示する。Tatsutaは127.0.0.1の空きポートへbindする。
 workspace内に.tatsuta/workers.sqliteを作成する。DB_PATHで既存DBを指定できるが、先にバックアップを取り、旧サービスを停止する。同じDBを二重起動しない。
 
-登録はユーザーが依頼した後に行う。登録時は対象xangiのCLI環境で `xangi extension link <このリポジトリの絶対パス>/xangi-extension.json` を使う。その後は同じ実行中インスタンスを対象として起動・状態確認・停止する。UIはxangiの拡張一覧から開く。
+登録はユーザーが依頼した後に行う。登録時は対象xangiのCLI環境で `xangi extension link <このリポジトリの絶対パス>/xangi-extension.json` を使う。その後は同じ実行中インスタンスを対象として起動・状態確認・停止する。UIはxangiの拡張一覧から開く。チャット・アバター・音声・管理画面はすべてこのUIに含まれ、別ポートの画面はない。
 このセットアップ文書を読むだけでlink、カタログ登録、配備を実行しない。
 
 ## 確認と復旧

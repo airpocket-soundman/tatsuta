@@ -3,13 +3,13 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-const load = async name => import('data:text/javascript,' + encodeURIComponent(await readFile(new URL('./public/' + name, import.meta.url), 'utf8')));
+const load = async name => import('data:text/javascript,' + encodeURIComponent(await readFile(new URL('../../public/' + name, import.meta.url), 'utf8')));
 const { setupMic } = await load('mic.js');
 const { endpointDelay, WAIT, asksQuestion, contextualEndpoint } = await load('endpoint.js');
 const settle = () => new Promise(resolve => setImmediate(resolve));
 // conversation.js imports ./vad.js: serve it through a data URL too
-const vadSource = await readFile(new URL('./public/vad.js', import.meta.url), 'utf8');
-const convSource = (await readFile(new URL('./public/conversation.js', import.meta.url), 'utf8'))
+const vadSource = await readFile(new URL('../../public/vad.js', import.meta.url), 'utf8');
+const convSource = (await readFile(new URL('../../public/conversation.js', import.meta.url), 'utf8'))
   .replace("from './vad.js'", `from ${JSON.stringify('data:text/javascript,' + encodeURIComponent(vadSource))}`);
 const { setupConversation } = await import('data:text/javascript,' + encodeURIComponent(convSource));
 const { createVad } = await import('data:text/javascript,' + encodeURIComponent(vadSource));
@@ -226,16 +226,16 @@ test('repeated recognition failures stop the mode instead of looping forever', a
 });
 
 test('both modes are wired in the page and are exclusive', async () => {
-  const html = await readFile(new URL('./public/index.html', import.meta.url), 'utf8');
+  const html = await readFile(new URL('../../public/index.html', import.meta.url), 'utf8');
   assert.doesNotMatch(html, /id="talk"|id="dialogue"|voice-switch|ウェイクワード オフ|会話 オフ/);   // old buttons are gone from the DOM
-  const app = await readFile(new URL('./public/app.js', import.meta.url), 'utf8');
+  const app = await readFile(new URL('../../public/app.js', import.meta.url), 'utf8');
   assert.match(app, /exclusive\(\(\) => talkMode\)/);
   assert.match(app, /exclusive\(\(\) => dialogueMode\)/);
   assert.match(app, /autoSend: true/);
 });
 
 test('the server serves the conversation files', async t => {
-  const { createUiServer } = await import('./server.mjs');
+  const { createUiServer } = await import('./helper.mjs');
   const ui = createUiServer('http://127.0.0.1:1');
   await new Promise(resolve => ui.listen(0, '127.0.0.1', resolve));
   t.after(() => ui.close());

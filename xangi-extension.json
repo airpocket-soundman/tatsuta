@@ -2,8 +2,8 @@
   "schemaVersion": 2,
   "id": "tatsuta",
   "displayName": "Tatsuta",
-  "description": "プロジェクトの委任管理、長期記憶、共有ブラウザとターミナル",
-  "version": "0.1.0",
+  "description": "アバターと話せるプロジェクト委任管理。長期記憶、音声の対話、共有ブラウザとターミナル",
+  "version": "0.2.0",
   "entrypoint": "bin/tatsuta-extension",
   "runtime": {
     "kind": "managed-http"

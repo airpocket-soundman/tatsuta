@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createGoogleServer, GoogleConnector, GoogleLink, GoogleStore, redirectUri } from '../src/google.ts';
 import { createApp } from '../src/server.ts';
-import { describe, parseClient, redirectOrigin } from '../ui-tatsuta/public/google.js';
+import { describe, parseClient, redirectOrigin } from '../public/google.js';
 
 const dir = () => mkdtempSync(join(tmpdir(), 'google-'));
 const ID = '123-abc.apps.googleusercontent.com', SECRET = 'client-secret-value';
@@ -83,6 +83,9 @@ test('OAuth uses PKCE and a one-time state; tokens are encrypted and never retur
 test('redirects are limited to https and loopback', () => {
   assert.equal(redirectUri('https://tatsuta.example/x'), 'https://tatsuta.example/api/google/callback');
   for (const bad of ['http://100.64.0.1:3081', 'javascript:alert(1)', 'x']) assert.throws(() => redirectUri(bad));
+  // Under xangi the callback lives below the extension's path.
+  assert.equal(redirectUri('https://xangi.example', '/api/extensions/tatsuta/service'), 'https://xangi.example/api/extensions/tatsuta/service/api/google/callback');
+  assert.throws(() => redirectUri('https://xangi.example', '//evil.example'));
   assert.equal(redirectOrigin({ protocol: 'http:', hostname: '100.1.1.1', origin: 'http://100.1.1.1:3081', port: '3081' }), 'http://127.0.0.1:3081');
 });
 

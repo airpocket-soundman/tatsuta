@@ -40,7 +40,7 @@
 | `GITHUB_OWNER` | 空 | `TATSUTA_GITHUB_OWNER` | ユーザー名または組織名 |
 | `GITHUB_OWNER_TYPE` | `user` | `TATSUTA_GITHUB_OWNER_TYPE` | `user` か `org` |
 | － | `xangi_github-data` | `TATSUTA_GITHUB_AUTH_VOLUME` | 共有するCLI認証のボリューム |
-| `REPOSITORY_ROOT` | `/workspace/github`（Windowsは `D:/github`） | `compose.workspace.yaml` と `TATSUTA_WORKSPACE_PATH` | cloneの保存先 |
+| `REPOSITORY_ROOT` | `/workspace/github`（Windowsは `D:/github`、拡張モードは作業フォルダ） | `compose.workspace.yaml` と `TATSUTA_WORKSPACE_PATH` | cloneの保存先 |
 | `TERMINAL_CWD` | `REPOSITORY_ROOT` | － | 共有ターミナルの開始場所 |
 
 ## Google連携（任意）
@@ -51,14 +51,11 @@
 | `GOOGLE_TOKEN_KEY` | `TATSUTA_GOOGLE_TOKEN_KEY` | 保存するトークンの暗号鍵 |
 | `GOOGLE_URL` | 固定 | 分離した `google` サービスのURL（未指定なら本体内で処理） |
 
-## 3081の画面とMCPブリッジ
+## 画面とMCPブリッジ
 
 | 環境変数 | 既定値 | Compose | 内容 |
 |---|---|---|---|
-| `UPSTREAM` | `http://127.0.0.1:3080` | 同じ（既定 `http://wrapper:3080`） | 本体のURL |
-| `HOST` / `PORT` | `127.0.0.1` / `3081` | `UI_BIND_ADDRESS` | 待ち受け先 |
-| `AVATAR_DIR` | `ui-tatsuta/avatars` | 固定 | 追加アバターの保存先 |
-| － | `xangi_default` | `TATSUTA_NETWORK` | 参加するDockerネットワーク |
+| `AVATAR_DIR` | DBと同じフォルダの `avatars/` | 固定 | 追加アバターの保存先 |
 | `TATSUTA_WRAPPER_URL` | `http://127.0.0.1:3080` | － | `npm run mcp` の接続先 |
 
 拡張モードでは `XANGI_EXTENSION_HOST_URL` と `XANGI_EXTENSION_AUTH_TOKEN` をxangiが渡します。

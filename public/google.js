@@ -19,7 +19,7 @@ export function parseClient(text) {
 
 // Google returns only to https or loopback. Elsewhere the user pastes the address of the failed page.
 export function redirectOrigin({ protocol, hostname, origin, port }) {
-  return protocol === 'https:' || ['127.0.0.1', 'localhost', '[::1]'].includes(hostname) ? origin : 'http://127.0.0.1:' + (port || 3081);
+  return protocol === 'https:' || ['127.0.0.1', 'localhost', '[::1]'].includes(hostname) ? origin : 'http://127.0.0.1:' + (port || 3080);
 }
 
 function setup() {
