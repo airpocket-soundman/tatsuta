@@ -94,32 +94,33 @@ export function setupBrowserPanel() {
   // only a change in the browser (another page, tab or owner) moves it to the latest turn.
   // Messages are re-rendered (nodes replaced), so re-attach it to its anchor after every render.
   const float = $('browser-float');   // keep the element: a replaced turn node takes it out of the document
-  const ANCHOR_KEY = 'tatsuta:browser-anchor';
-  let anchor = null, seen = null;
+  // Where it stays: the latest turn in which the AI used the browser, or the turn where the person
+  // opened it themselves, whichever is later. Both are kept across reloads (the first from the turn's
+  // own record, the second in this device's storage), so a reload does not move it to the bottom.
+  const ANCHOR_KEY = 'tatsuta:browser-opened';
   const turnNodes = () => [...document.querySelectorAll('#messages>.turn[data-turn]')];
-  const latestTurn = () => turnNodes().pop()?.dataset.turn ?? null;
-  const signature = s => s && JSON.stringify([s.id, s.version, s.owner, s.activeTabId, s.url]);
-  function remember() {
-    try { localStorage.setItem(ANCHOR_KEY, JSON.stringify({ signature: seen, turn: anchor })); } catch { /* private mode */ }
-  }
+  let opened = null;
+  try { opened = JSON.parse(localStorage.getItem(ANCHOR_KEY) || 'null'); } catch { /* ignore */ }
   function follow(next) {
-    const sig = signature(next);
-    if (!sig || sig === seen) return;
-    if (seen === null) {
-      // First sight on this page: keep the turn saved for this same browser state, if any.
-      let saved = null;
-      try { saved = JSON.parse(localStorage.getItem(ANCHOR_KEY) || 'null'); } catch { /* ignore */ }
-      anchor = saved?.signature === sig && saved.turn ? saved.turn : latestTurn();
-    } else anchor = latestTurn();
-    seen = sig; remember();
+    // A different browser than the one the person opened: their saved place no longer applies.
+    if (opened && next?.id && opened.id && opened.id !== next.id && !opened.pending) opened = null;
+    if (opened?.pending && next?.id) { opened = { id: next.id, turn: opened.turn }; save(); }
+  }
+  function save() { try { localStorage.setItem(ANCHOR_KEY, JSON.stringify(opened)); } catch { /* private mode */ } }
+  function anchorTurn() {
+    const nodes = turnNodes();
+    const used = nodes.filter(n => n.hasAttribute('data-browser')).pop();
+    const mine = opened?.turn && nodes.find(n => n.dataset.turn === opened.turn);
+    if (used && mine) return nodes.indexOf(used) > nodes.indexOf(mine) ? used : mine;
+    return used || mine || null;
   }
   function place(reanchor) {
-    const f = float;
-    if (reanchor) { anchor = latestTurn(); remember(); }
-    if (!anchor && (anchor = latestTurn())) remember();
-    const turn = anchor && turnNodes().find(n => n.dataset.turn === anchor);
-    // Its turn is not on screen (older history): leave it out rather than move it to the bottom.
-    if (!turn) { if (anchor && turnNodes().length) { f.remove(); return; } }
+    const f = float, nodes = turnNodes();
+    // The person opened it here: remember this turn for the browser that is (or will be) running.
+    if (reanchor && nodes.length) { opened = { id: state?.id ?? null, turn: nodes.at(-1).dataset.turn, pending: !state }; save(); }
+    const turn = anchorTurn();
+    // Its turn is not on screen (older history), or nothing ties it to a turn: leave it out.
+    if (!turn) { if (nodes.length) { f.remove(); return; } }
     const host = turn?.querySelector('.reply') ?? $('messages');
     if (f.parentNode !== host || host.lastElementChild !== f) host.append(f);
   }
@@ -135,7 +136,7 @@ export function setupBrowserPanel() {
     if (next && state && next.id === state.id && next.version < state.version) return;
     const shown = next?.presentation;
     if (presented === undefined) presented = shown?.requestId ?? null;
-    else if (shown && shown.requestId !== presented) { presented = shown.requestId; queueMicrotask(() => { place(true); expand(); }); }
+    else if (shown && shown.requestId !== presented) { presented = shown.requestId; queueMicrotask(() => { place(false); expand(); }); }
     if (state?.id !== next?.id || state?.activeTabId !== next?.activeTabId) { userPointer = null; pointerPending = null; }
     if (state?.version !== next?.version) pointerPending = null;
     state = next; connected = true;

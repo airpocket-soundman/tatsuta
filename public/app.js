@@ -162,6 +162,8 @@ function repositoryCard(request) {
 function renderTurn(turn, latest, animate) {
   const node = el('article', undefined, 'turn');
   node.dataset.turn = turn.id;
+  // The turn where the AI used the shared browser: its small window stays here.
+  if ((turn.progress ?? []).some(event => /：browser_/.test(event.message))) node.dataset.browser = '';
   for (const event of turn.progress ?? []) {
     if (/世代へ切り替えました|圧縮/.test(event.message)) node.append(el('div', '🗜 ' + event.message, 'divider'));
   }
