@@ -8,12 +8,17 @@ const standalone = matchMedia('(display-mode: standalone)').matches || navigator
 const dismissed = () => { try { return localStorage.getItem(KEY) === '1'; } catch { return false; } };
 let prompt = null;
 
-if ('serviceWorker' in navigator) {
+// Inside xangi (framed) the screen is part of xangi, not an installable app: no offline cache, which
+// could keep serving old files after the extension is updated, and no install banner.
+const framed = window.self !== window.top;
+if ('serviceWorker' in navigator && !framed) {
   navigator.serviceWorker.register('/sw.js').catch(error => console.warn('Service worker:', error));
+} else if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.getRegistrations().then(list => list.forEach(r => r.unregister())).catch(() => {});
 }
 
 function show(message, canInstall) {
-  if (standalone || dismissed()) return;
+  if (standalone || framed || dismissed()) return;
   text.textContent = message;
   add.hidden = !canInstall;
   banner.hidden = false;

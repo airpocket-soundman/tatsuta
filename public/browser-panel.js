@@ -125,11 +125,13 @@ export function setupBrowserPanel() {
     $('browser-float-label').textContent = '最新の画面を取得できません（再接続中）';
   }
 
+  // Consecutive failed reads, e.g. while the Xangi Browser extension is not installed or running.
+  let failures = 0;
   async function poll() {
     if (polling || busy) return;
     polling = true;
-    try { render(await readState()); $('bp-error').textContent = ''; }
-    catch (e) { connected = false; error(e); markStale(); }
+    try { render(await readState()); $('bp-error').textContent = ''; failures = 0; }
+    catch (e) { connected = false; error(e); markStale(); failures++; }
     finally { polling = false; }
   }
 
@@ -200,8 +202,12 @@ export function setupBrowserPanel() {
     place(true);
     if (!state) run(() => request('/open', viewportRequest())).then(expand); else expand();
   });
-  // Keep the small window live while the browser runs; poll slowly when there is nothing to show.
-  setInterval(() => { if (!dialog.open && !document.hidden) poll(); }, 2000);
+  // Keep the small window live while the browser runs. While it cannot be reached (the Xangi Browser
+  // extension is optional), back off to one check a minute instead of an error every two seconds.
+  (function background() {
+    if (!dialog.open && !document.hidden) poll();
+    setTimeout(background, Math.min(60_000, 2000 * 2 ** Math.min(failures, 5)));
+  })();
   // A backgrounded tab stops polling; catch up the moment it is seen again.
   const resume = () => { if (!document.hidden) poll(); };
   document.addEventListener('visibilitychange', resume);

@@ -7,7 +7,7 @@ Windowsではアプリ単独起動とテストに対応。managed entrypointの�
 
 リポジトリのルートで `npm ci --omit=dev` を実行する（試験も行う場合は `npm ci`）。コンパイラーは不要で、共有ターミナルはビルド済みのPTYを使う。prepareによりLinux用entrypointの実行権限も設定される。更新時はmanifestの `update.prepare` により同じ `npm ci --omit=dev` が実行される。
 音声の対話モードでウェイクワードを使う場合は `npm run wake:fetch` も実行する（任意。約50MBを取得し、チェックサムを照合する。`tar` だけを使う）。取得しない場合もウェイクワード以外の機能は使える。アバター動画は同梱しない。置かない場合は静止画で表示する（[アバター](docs/avatars.md)）。
-ブラウザ機能にはxangiの「Xangi Browser」拡張（`xangi-browser`）の起動が必要。Tatsuta自身はChromiumを持たない。
+共有ブラウザは任意の機能で、xangiの「Xangi Browser」拡張（`xangi-browser`）が起動している場合だけ使える。この拡張は現在公開されていない。ない場合もほかの機能は使え、ブラウザの表示は「接続できません」となる。Tatsuta自身はChromiumを持たない。
 managed拡張として利用する場合はxangiと同じコンテナ/実行環境からこのリポジトリ、Node.js、依存を参照できるようにする。Docker Compose（`compose.wrapper.yaml`）による単体配備はmanaged拡張とは別の構成である。
 
 ## ホストから起動する条件
@@ -27,13 +27,17 @@ workspace内に.tatsuta/workers.sqliteを作成する。DB_PATHで既存DBを指
 
 ## 互換性
 
-確認済み（2026-12-18）:
-- `node:22-slim`（Node.js 22.24、コンパイラーなし）で `npm ci --omit=dev`・`npm run wake:fetch`・自動試験が成功。Chromiumを使う画面試験2件はNode.js 24で確認。
-- xangi v0.66.3 の `parseExtensionManifest` と拡張アイコンの検証で、manifest・`assets/icon.svg`・`update.prepare` を受理。
-- xangiの拡張として起動・ready・health・Bearer認証・stdin終了・中継パスの書き換え（自動試験）。
+確認済み（2026-12-18、公式xangi `main` c1b246b を公式Dockerfileでビルドした検証用インスタンス、Node.js 22.24）:
+- 拡張画面の「GitHubリポジトリから追加」と同じAPIで取得し、コミットを固定、MITとして認識。
+- `npm ci --omit=dev`（コンパイラーなし）、link、起動、`status`・`doctor` が成功。拡張一覧にアイコン・版・取得元を表示。
+- `xangi extension update --to <commit>` で更新。UIの入口が変わる更新では、xangiが承認を求めることを確認。承認後に `update.prepare`・再起動・`doctor` まで成功。
+- xangiの画面内でTatsutaの画面、共有ターミナル（ビルド済みのPTY）、管理画面が動作。
+- `node:22-slim` での自動試験（Chromiumを使う画面試験2件はNode.js 24で確認）。
 
 未確認:
-- 公開カタログからの追加と、その後のセットアップ会話・更新の一連の流れ。
+- AIによるセットアップ会話（検証用インスタンスにAIのログインがないため、手順は手作業で実行）と、AIとの会話。
+- 公開カタログ（コミュニティ拡張）からの追加。
+- xangiの画面内での音声入力・対話モード。
 - linux-arm64 でのPTY（ビルド済みのファイルは同梱される）。
 
 ## 注意

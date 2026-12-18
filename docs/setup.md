@@ -4,7 +4,7 @@
 
 - 起動済みのxangi（Web Chat API）と、ログイン済みのAIバックエンド
 - Node.js 22.18以降（Dockerを使う場合は不要）
-- 任意：xangiの「Xangi Browser」拡張（ブラウザ機能）、GitHub CLIの認証またはトークン（GitHub連携）
+- 任意：xangiの「Xangi Browser」拡張（ブラウザ機能。現在は非公開）、GitHub CLIの認証またはトークン（GitHub連携）
 
 ## A. Node.jsで起動
 

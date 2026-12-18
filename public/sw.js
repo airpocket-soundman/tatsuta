@@ -1,5 +1,5 @@
 // Caches the static shell only. API responses and uploads are never cached.
-const CACHE = 'tatsuta-ui-v35';   // bump to discard cached videos and icons
+const CACHE = 'tatsuta-ui-v36';   // bump to discard cached videos and icons
 // The screen's own path: / when served alone, the extension's path under xangi.
 const ROOT = new URL('./', self.location).pathname;
 const SHELL = [ROOT, '/style.css', '/app.js', '/markdown.js', '/choices.js', '/companion.js', '/avatars.js', '/mic.js', '/tts.js', '/dialogue.js', '/listen-fx.js', '/endpoint.js', '/conversation.js', '/vad.js', '/wake-engine.js', '/wake-audio.js', '/pwa.js', '/theme.js', '/viewport.js', '/settings.js', '/reminders.js', '/proactive.js', '/memory.js', '/google.js', '/browser-panel.js', '/terminal-panel.js', '/manifest.webmanifest'];
