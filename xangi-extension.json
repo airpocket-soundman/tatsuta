@@ -21,7 +21,7 @@
   },
   "ui": {
     "capability": "tatsuta.workspace",
-    "path": "/"
+    "path": "/xangi-ui"
   },
   "capabilities": [
     {

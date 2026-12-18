@@ -74,6 +74,13 @@ async function sendBinary(req: IncomingMessage, res: ServerResponse, [file, type
  * Serves the main screen and the avatars added from it. The caller has already checked the login.
  * `prefix` is the path xangi mounts the extension under; absolute paths in the files are moved below it.
  */
+const XANGI_SHELL = '<!doctype html><html lang="ja"><head><meta charset="utf-8">'
+  + '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Tatsuta</title>'
+  + '<style>html,body{margin:0;height:100%;overflow:hidden;background:transparent}'
+  + 'iframe{display:block;width:100%;height:100%;border:0}</style></head><body>'
+  + '<iframe src="./" title="Tatsuta" allow="microphone; autoplay; clipboard-write; fullscreen"></iframe>'
+  + '</body></html>';
+
 export function createUi({ avatarDir, prefix = '', frameAncestors = "'none'" }: { avatarDir: string; prefix?: string; frameAncestors?: string }) {
   const render = (source: string) => prefix
     ? source.replace(/(["'`])\/(?=(api|media|icons|wake|vendor|login|logout|settings|manifest\.webmanifest|[\w-]+\.(js|css))\b)/g, '$1' + prefix + '/')
@@ -84,6 +91,20 @@ export function createUi({ avatarDir, prefix = '', frameAncestors = "'none'" }: 
   });
   return async function handle(req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
     const get = req.method === 'GET' || req.method === 'HEAD';
+    // xangi shows an extension's ui.path under its own CSP, which allows inline code only (no files).
+    // This page is the entry for that: it frames the full screen from ./ (xangi sets the base to the
+    // extension's service path), so the screen keeps this server's CSP. Same origin, so the
+    // microphone stays available.
+    if (get && url.pathname === '/xangi-ui') {
+      res.writeHead(200, {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Cache-Control': 'no-cache',
+        'X-Content-Type-Options': 'nosniff',
+        'Content-Security-Policy': `default-src 'none'; style-src 'unsafe-inline'; frame-src 'self'; frame-ancestors ${frameAncestors}`,
+      });
+      res.end(XANGI_SHELL);
+      return true;
+    }
     if (get && Object.hasOwn(files, url.pathname)) {
       const [name, type] = files[url.pathname];
       let body = render(await readFile(at('public/' + name), 'utf8'));
