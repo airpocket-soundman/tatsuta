@@ -237,8 +237,8 @@ test('the tab and app icons are bundled', async t => {
   const base = await listen(ui);
   t.after(() => ui.close());
   const html = await (await fetch(base + '/')).text();
-  assert.match(html, /rel="icon" href="\/icons\/favicon-64\.png\?v=2"/);
-  assert.match(html, /rel="apple-touch-icon" href="\/icons\/apple-touch-icon\.png\?v=3"/);
+  assert.match(html, /rel="icon" href="\/icons\/favicon-64\.png\?v=4"/);
+  assert.match(html, /rel="apple-touch-icon" href="\/icons\/apple-touch-icon\.png\?v=4"/);
   assert.doesNotMatch(html, /favicon\.svg/);
   for (const name of ['icon-192', 'icon-512', 'maskable-512', 'apple-touch-icon', 'favicon-64']) {
     const icon = await fetch(`${base}/icons/${name}.png`);
@@ -270,15 +270,14 @@ test('message colours: blue for the user, the former user colour for Tatsuta', a
   assert.match(css, /\.turn>\.reply \.bubble\{[^}]*background:var\(--reply\)/);
 });
 
-test('the app icons are a T on a white, full-bleed ground, under new URLs', async () => {
+test('the app icons come from one full-bleed 512px picture, under new URLs', async () => {
   const { readFile } = await import('node:fs/promises');
   const read = name => readFile(new URL(name, import.meta.url), 'utf8');
   const svg = await read('../../scripts/icons/tatsuta-t.svg');
-  assert.match(svg, /<rect width="512" height="512" fill="#FFFFFF"\/>/);
-  assert.match(svg, /<g fill="#C5701F">/);
+  assert.match(svg, /^<svg [^>]*viewBox="0 0 512 512"><image width="512" height="512" href="data:image\/png;base64,/);
   assert.doesNotMatch(svg, /url\(#ground\)|rx=/);
   const { icons } = JSON.parse(await read('../../public/manifest.webmanifest'));
-  assert.ok(icons.every(icon => icon.src.endsWith('.png?v=3')));
+  assert.ok(icons.every(icon => icon.src.endsWith('.png?v=4')));
 });
 
 test('the composer stays clear of the Android navigation bar', async () => {

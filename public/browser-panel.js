@@ -50,8 +50,10 @@ export function setupBrowserPanel() {
     const f = float;
     f.hidden = !next || dialog.open;
     if (next && !f.hidden) place(false);
+    // Never leave an old frame up: a state without a picture clears it instead of keeping the last one.
     if (next?.image && !dialog.open) $('browser-float-image').src = 'data:image/jpeg;base64,' + next.image;
-    else if (!next) $('browser-float-image').removeAttribute('src');
+    else if (!next?.image) $('browser-float-image').removeAttribute('src');
+    $('browser-float-image').style.opacity = '';
     $('browser-float-label').textContent = (next?.owner === 'user' ? '手動操作中' : 'Tatsutaが操作中') + '（クリックで拡大）';
   }
   // The small window sits inside Tatsuta's latest reply, so it scrolls away with the conversation.
@@ -93,11 +95,18 @@ export function setupBrowserPanel() {
     renderPointers();
   }
 
+  // A failed read means the picture may be old: say so instead of presenting it as live.
+  function markStale() {
+    if (!state) return;
+    $('browser-float-image').style.opacity = '0.4';
+    $('browser-float-label').textContent = '最新の画面を取得できません（再接続中）';
+  }
+
   async function poll() {
     if (polling || busy) return;
     polling = true;
     try { render(await readState()); $('bp-error').textContent = ''; }
-    catch (e) { connected = false; error(e); }
+    catch (e) { connected = false; error(e); markStale(); }
     finally { polling = false; }
   }
 
@@ -111,7 +120,7 @@ export function setupBrowserPanel() {
       finally {
         queued--; busy = queued > 0;
         try { render(await readState()); if (pointerPending && !busy && !pointerTimer) pointerTimer = setTimeout(flushPointer, 80); }
-        catch (e) { connected = false; error(e); }
+        catch (e) { connected = false; error(e); markStale(); }
       }
     });
     queue = work.catch(error); return work;
@@ -170,5 +179,10 @@ export function setupBrowserPanel() {
   });
   // Keep the small window live while the browser runs; poll slowly when there is nothing to show.
   setInterval(() => { if (!dialog.open && !document.hidden) poll(); }, 2000);
+  // A backgrounded tab stops polling; catch up the moment it is seen again.
+  const resume = () => { if (!document.hidden) poll(); };
+  document.addEventListener('visibilitychange', resume);
+  window.addEventListener('focus', resume);
+  window.addEventListener('pageshow', resume);
   poll();
 }

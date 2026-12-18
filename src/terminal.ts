@@ -9,16 +9,16 @@ export class SharedTerminal {
   private sessions=new Map<string,Session>();
   private agentId?:string;
   private userId?:string;
-  private presentation?:{sequence:number;requestId:string;id:string;reason:string};
+  private presentation?:{sequence:number;requestId:string;id:string;reason:string;at:number};
   private sequence=0;
   private current(actor:Owner,id?:string){return id?this.get(id):this.sessions.get((actor==='agent'?this.agentId:this.userId)??'');}
   list(actor:Owner='agent'){
-    return {tabs:[...this.sessions.values()].map(s=>({id:s.id,title:s.title,owner:s.owner,version:s.version,exited:s.exited,reason:s.reason})),selectedId:actor==='agent'?this.agentId:this.userId,...(actor==='user'?{presentation:this.presentation}: {})};
+    return {tabs:[...this.sessions.values()].map(s=>({id:s.id,title:s.title,owner:s.owner,version:s.version,exited:s.exited,reason:s.reason})),selectedId:actor==='agent'?this.agentId:this.userId,...(actor==='user'&&this.presentation?{presentation:{...this.presentation,ageMs:Date.now()-this.presentation.at}}: {})};
   }
   select(actor:Owner,id:string){const s=this.get(id);if(actor==='agent'&&s.owner!=='agent')throw Error('ユーザーからの操作権限の返却を待ってください');if(actor==='user')this.userId=id;else this.agentId=id;return this.view(actor,id);}
   show(id:string,version:number,reason=''){
     const s=this.get(id);if(s.version!==version||s.exited)throw Error('状態が変わりました。再確認してください');
-    this.userId=id;this.presentation={id,requestId:randomUUID(),sequence:++this.sequence,reason:String(reason).slice(0,1000)};
+    this.userId=id;this.presentation={id,requestId:randomUUID(),sequence:++this.sequence,reason:String(reason).slice(0,1000),at:Date.now()};
     return {id,shown:true};
   }
   login(reason:string,command?:string,title='ログイン'){
