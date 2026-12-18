@@ -1,0 +1,15 @@
+# Optional: Chromium for the shared browser. Add with -f compose.browser.yaml.
+# The engine has no authentication of its own, so its port is not published to the host.
+services:
+  browser-engine:
+    build:
+      context: .
+      dockerfile: docker/browser-engine.Dockerfile
+    init: true
+    shm_size: 1gb
+    restart: unless-stopped
+  wrapper:
+    environment:
+      TATSUTA_BROWSER_WS_ENDPOINT: ws://browser-engine:3000/
+    depends_on:
+      - browser-engine

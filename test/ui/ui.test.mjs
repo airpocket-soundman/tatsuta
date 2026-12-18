@@ -293,9 +293,8 @@ test('the composer stays clear of the Android navigation bar', async () => {
   assert.match(await read('../../public/sw.js'), /'\/viewport\.js'/);
 });
 
-test('the shared browser panel is served and its API is forwarded to xangi', async t => {
-  const seen = [];
-  const xangi = createServer((req, res) => { seen.push(req.method); res.end('null'); });
+test('the shared browser panel is served by Tatsuta itself', async t => {
+  const xangi = createServer((req, res) => res.end('null'));
   const ui = createUiServer(await listen(xangi));
   const base = await listen(ui);
   t.after(() => { ui.close(); xangi.closeAllConnections(); xangi.close(); });
@@ -312,9 +311,9 @@ test('the shared browser panel is served and its API is forwarded to xangi', asy
   assert.doesNotMatch(await (await fetch(base + '/style.css')).text(), /#browser-float\{position:fixed/);
   assert.match(src, /viewport: \{ mobile: true, width: 390/);
   assert.match(src, /ensureSized/);
-  await fetch(base + '/api/browser?image=false');
-  await fetch(base + '/api/browser/control', { method: 'POST', headers: { origin: base }, body: '{}' });
-  assert.deepEqual(seen, ['GET', 'POST']);
+  assert.equal(await (await fetch(base + '/api/browser?image=false')).json(), null);
+  assert.match(src, /presentation/);
+  assert.match(html, /id="bp-forget"/);
 });
 
 test('markdown.js is served and wired into the shell and service worker', async () => {

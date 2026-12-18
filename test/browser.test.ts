@@ -2,70 +2,120 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { createApp } from '../src/server.ts';
+import { BrowserService } from '../src/browser.ts';
 
 const listen = async (server: ReturnType<typeof createServer>) => {
   server.listen(0, '127.0.0.1'); await once(server, 'listening');
   return `http://127.0.0.1:${(server.address() as any).port}`;
 };
+process.env.PROACTIVE = 'off';
 
-test('the browser panel is forwarded to the user API of the xangi browser extension', async t => {
-  const seen: [string, string, unknown][] = [];
-  const xangi = createServer(async (req, res) => {
-    const chunks: Buffer[] = []; for await (const chunk of req) chunks.push(chunk);
-    const raw = Buffer.concat(chunks).toString();
-    seen.push([req.method!, req.url!, raw ? JSON.parse(raw) : undefined]);
-    if (req.url!.endsWith('/control')) { res.writeHead(400); return res.end(JSON.stringify({ error: 'ブラウザの状態が変わりました' })); }
-    if (req.url!.endsWith('/close')) { res.writeHead(502); return res.end(JSON.stringify({ error: 'Extension is not running' })); }
-    res.end(req.method === 'GET' ? 'null' : JSON.stringify({ id: 'b', version: 1, owner: 'agent' }));
-  });
-  process.env.PROACTIVE = 'off';   // its usage check would also call the fake xangi
-  const app = createApp(':memory:', await listen(xangi));
+test('the person and Tatsuta share one browser, and a browser the person holds stays private', async t => {
+  const site = createServer((req, res) => { res.writeHead(200, { 'Content-Type': 'text/html' }); res.end('<title>Shared</title><p>secret page text</p><button>Send</button>'); });
+  const siteUrl = await listen(site);
+  const app = createApp(':memory:', 'http://127.0.0.1:1');
   const base = await listen(app.server);
-  t.after(() => { app.server.close(); xangi.close(); });
-  const post = (path: string, body: unknown) => fetch(base + '/api/browser/' + path, { method: 'POST', body: JSON.stringify(body) });
+  t.after(async () => { await app.browser.close(); app.server.close(); site.close(); });
+  const post = async (path: string, body: unknown) => { const r = await fetch(base + '/api/browser/' + path, { method: 'POST', body: JSON.stringify(body) }); return { status: r.status, value: await r.json() as any }; };
+  const tool = (name: string, args: unknown = {}) => (app as any).chat.tools.call(name, args);
 
   assert.equal(await (await fetch(base + '/api/browser?image=false')).json(), null);
-  assert.equal((await (await post('open', {})).json() as any).id, 'b');
-  await post('action', { id: 'b', version: 1, tabId: 't', action: 'reload' });
-  assert.equal((await post('control', { id: 'b', version: 0, owner: 'user' })).status, 400);
-  const down = await post('close', { id: 'b', version: 1 });
-  assert.equal(down.status, 502);
-  assert.match((await down.json() as any).error, /Xangi Browser/);
-  const prefix = '/api/extensions/xangi-browser/service/api/user/';
-  assert.deepEqual(seen.slice(0, 3), [
-    ['GET', prefix + 'read?image=false', undefined],
-    ['POST', prefix + 'open', {}],
-    ['POST', prefix + 'action', { id: 'b', version: 1, tabId: 't', action: 'reload' }],
-  ]);
-  // Only the known user operations are forwarded, never an arbitrary extension path.
-  assert.equal((await post('forget-login', {})).status, 404);
-  assert.equal(seen.length, 5);
+  // A new browser belongs to Tatsuta, whoever opened it.
+  const opened = (await post('open', {})).value;
+  assert.equal(opened.owner, 'agent');
+  let state = await tool('browser_read');
+  state = await tool('browser_action', { id: state.id, version: state.version, tabId: state.activeTabId, action: 'navigate', url: siteUrl + '/page?code=1' });
+  const read = await tool('browser_read');
+  assert.match(read.text, /secret page text/);
+  assert.equal(read.url, siteUrl + '/page');   // the AI sees no query string
+  assert.ok(read.elements.some((e: any) => e.label === 'Send'));
+  assert.equal(read.image, undefined);
+
+  // The screen sees the picture and the full URL.
+  const user = await (await fetch(base + '/api/browser')).json() as any;
+  assert.ok(user.image.length > 100);
+  assert.equal(user.url, siteUrl + '/page?code=1');
+
+  // The person takes the controls: the AI gets nothing and cannot act.
+  const taken = (await post('control', { id: user.id, version: user.version, owner: 'user' })).value;
+  assert.equal(taken.owner, 'user');
+  const hidden = await tool('browser_read');
+  assert.equal(hidden.private, true);
+  assert.equal(hidden.text, undefined);
+  assert.equal(hidden.url, undefined);
+  await assert.rejects(tool('browser_action', { id: taken.id, version: taken.version, tabId: taken.activeTabId, action: 'reload' }), /操作権限/);
+  await assert.rejects(tool('browser_close', { id: taken.id, version: taken.version }), /操作権限/);
+
+  // Handed back, the AI can ask the open screens to show it.
+  const back = (await post('control', { id: taken.id, version: taken.version, owner: 'agent' })).value;
+  assert.equal(back.owner, 'agent');
+  assert.equal((await (await fetch(base + '/api/browser?image=false')).json() as any).presentation, null);
+  await tool('browser_show', { id: back.id, version: back.version, reason: '確認してください' });
+  const shown = (await (await fetch(base + '/api/browser?image=false')).json() as any).presentation;
+  assert.equal(shown.reason, '確認してください');
+  // Stopping the reply returns the browser to the person.
+  await (app as any).chat.tools.stopWork();
+  assert.equal((await (await fetch(base + '/api/browser?image=false')).json() as any).owner, 'user');
 });
 
-test('Tatsuta offers no browser tool of its own and tells the agent to use xangi', async t => {
+test('the AI gets browser tools and is told to use them', async t => {
   const app = createApp(':memory:', 'http://127.0.0.1:1');
   const base = await listen(app.server);
   t.after(() => { app.server.close(); });
   const { tools } = await (await fetch(base + '/api/main/capabilities')).json() as any;
-  assert.ok(!tools.some((tool: any) => tool.name.startsWith('browser_')));
-  assert.ok(tools.some((tool: any) => tool.name === 'terminal_login'));
+  for (const name of ['browser_open', 'browser_read', 'browser_action', 'browser_show', 'browser_yield', 'browser_close'])
+    assert.ok(tools.some((tool: any) => tool.name === name), name);
   const prompt = app.chat.prompt();
-  assert.match(prompt, /extension_request --id xangi-browser/);
-  assert.match(prompt, /schedule_\*/);
+  assert.match(prompt, /browser_open/);
+  assert.doesNotMatch(prompt, /extension_request --id xangi-browser/);
 });
 
-test('the browser panel forwards a viewport request untouched', async t => {
-  const seen: unknown[] = [];
-  const xangi = createServer(async (req, res) => {
-    const chunks: Buffer[] = []; for await (const chunk of req) chunks.push(chunk);
-    if (req.url!.endsWith('/open')) seen.push(JSON.parse(Buffer.concat(chunks).toString()));
-    res.end(JSON.stringify({ id: 'b', version: 1, owner: 'agent' }));
-  });
-  process.env.PROACTIVE = 'off';
-  const app = createApp(':memory:', await listen(xangi));
+test('an unreachable browser engine is reported, and nothing else is affected', async t => {
+  const browser = new BrowserService({ wsEndpoint: 'ws://127.0.0.1:9/' });
+  const app = createApp(':memory:', 'http://127.0.0.1:1', { browser });
   const base = await listen(app.server);
-  t.after(() => { app.server.close(); xangi.close(); });
-  await fetch(base + '/api/browser/open', { method: 'POST', body: JSON.stringify({ viewport: { mobile: true, width: 390, height: 780 } }) });
-  assert.deepEqual(seen, [{ viewport: { mobile: true, width: 390, height: 780 } }]);
+  t.after(() => { app.server.close(); });
+  const response = await fetch(base + '/api/browser/open', { method: 'POST', body: '{}' });
+  assert.equal(response.status, 400);
+  assert.match((await response.json() as any).error, /TATSUTA_BROWSER_WS_ENDPOINT/);
+  assert.equal((await fetch(base + '/api/main/capabilities')).status, 200);
+});
+
+test('inside xangi, the person\'s controls need the screen cookie that only the screen gets', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'tatsuta-screen-'));
+  const app = createApp(join(dir, 'db.sqlite'), 'http://127.0.0.1:1', { authToken: 'x'.repeat(32), extension: true });
+  const base = await listen(app.server);
+  t.after(() => { app.server.close(); app.registry.db.close(); rmSync(dir, { recursive: true, force: true }); });
+  const headers = { Authorization: 'Bearer ' + 'x'.repeat(32) };
+  // Like `xangi tool extension_request`: xangi's token only.
+  for (const [path, method] of [['/api/browser', 'GET'], ['/api/browser/control', 'POST'], ['/api/terminal/tabs', 'GET'], ['/api/terminal/control', 'POST']]) {
+    const r = await fetch(base + path, { method, headers, body: method === 'POST' ? '{}' : undefined });
+    assert.equal(r.status, 403, path);
+  }
+  assert.equal((await fetch(base + '/api/main/capabilities', { headers })).status, 200);
+  // The screen page sets it; xangi relays it back from the browser only.
+  const page = await fetch(base + '/', { headers: { ...headers, Accept: 'text/html' } });
+  const cookie = page.headers.get('set-cookie')!;
+  assert.match(cookie, /^tatsuta_view=[\w-]+; Path=\/; Max-Age=\d+; HttpOnly; SameSite=Strict$/);
+  const viewed = { ...headers, Cookie: cookie.split(';')[0] };
+  assert.equal((await fetch(base + '/api/browser?image=false', { headers: viewed })).status, 200);
+  assert.equal((await fetch(base + '/api/terminal/tabs', { headers: viewed })).status, 200);
+  assert.equal((await fetch(base + '/api/browser', { headers: { ...headers, Cookie: 'tatsuta_view=wrong' } })).status, 403);
+  // An API call without the cookie does not get one.
+  assert.equal((await fetch(base + '/api/main/capabilities', { headers })).headers.get('set-cookie'), null);
+});
+
+test('standalone, a Bearer client such as the MCP server cannot take the person\'s controls', async t => {
+  const password = 'p'.repeat(32);
+  const app = createApp(':memory:', 'http://127.0.0.1:1', { password });
+  const base = await listen(app.server);
+  t.after(() => { app.server.close(); });
+  const headers = { Authorization: 'Bearer ' + password };
+  assert.equal((await fetch(base + '/api/main/capabilities', { headers })).status, 200);
+  assert.equal((await fetch(base + '/api/browser', { headers })).status, 403);
+  assert.equal((await fetch(base + '/api/terminal/tabs', { headers })).status, 403);
 });

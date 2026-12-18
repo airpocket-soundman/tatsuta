@@ -1,8 +1,8 @@
 import { createServer } from 'node:http';
-import { timingSafeEqual } from 'node:crypto';
-import { browserPaths, xangiBrowser } from './xangi-browser.ts';
+import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { BrowserService } from './browser.ts';
 import { xangiUsage } from './usage.ts';
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { WorkerRegistry, roles, videoProductionSteps } from './workers.ts';
@@ -26,13 +26,23 @@ import { XangiSchedules } from './schedules.ts';
 import { createUi, openPaths } from './ui.ts';
 import { tmpdir } from 'node:os';
 
-export function createApp(dbPath: string, xangiUrl: string, options: {avatarDir?:string;authToken?:string;password?:string;extension?:boolean;memory?:boolean|{timeoutMs?:number;pollMs?:number};suggestions?:{timeoutMs?:number;pollMs?:number;clock?:()=>number}} = {}) {
+export function createApp(dbPath: string, xangiUrl: string, options: {avatarDir?:string;browser?:BrowserService;authToken?:string;password?:string;extension?:boolean;memory?:boolean|{timeoutMs?:number;pollMs?:number};suggestions?:{timeoutMs?:number;pollMs?:number;clock?:()=>number}} = {}) {
   const prefix=options.extension?'/api/extensions/tatsuta/service':'';
   const render=(source:string)=>prefix?source.replace(/(["'`])\/(api|settings|vendor|favicon|apple-touch-icon|icons|theme\.js|admin\.css)/g, '$1'+prefix+'/$2').replace(/(href=["'])\/(["'])/g,'$1'+prefix+'/$2'):source;
   const registry = new WorkerRegistry(dbPath);
   // In extension mode the host authenticates every request with its own bearer token.
   // An empty `password` asks for one on first access; only omitting it (embedding, tests) leaves login off.
   const auth=options.password!==undefined&&!options.authToken?new Auth(options.password,registry.db):undefined;
+  // The person's own controls (taking the shared browser or terminal, seeing a browser they hold) are for
+  // a screen only, not for an API client: the AI must not take them. Standalone, the screen is the login
+  // cookie (a Bearer client such as the MCP server is not). Inside xangi every request carries xangi's
+  // token, including the AI's `xangi tool extension_request`; xangi relays this extension's own cookies
+  // only from the browser, so the screen gets a cookie the AI's requests never carry.
+  const VIEW = 'tatsuta_view';
+  const viewKey = options.extension ? screenKey(dbPath) : '';
+  const fromScreen = (req: import('node:http').IncomingMessage) => options.extension
+    ? (req.headers.cookie ?? '').split(';').some(part => { const [name, value] = part.trim().split('='); return name === VIEW && !!value && value.length === viewKey.length && timingSafeEqual(Buffer.from(value), Buffer.from(viewKey)); })
+    : auth ? auth.session(req) : true;
   // Reattach acknowledged runs after an update; never dispatch a second run.
   const interrupted=registry.db.prepare('SELECT body FROM worker_plans').all().map(row=>JSON.parse(row.body as string))
     .filter(plan=>plan.status==='running'&&plan.steps.some(step=>step.role!=='main'&&step.status==='running'&&step.runId)
@@ -47,12 +57,14 @@ export function createApp(dbPath: string, xangiUrl: string, options: {avatarDir?
   const cloner = new RepositoryCloner(management,client);
   cloner.recover();
   const terminal = new SharedTerminal();
+  const browser = options.browser ?? new BrowserService({ wsEndpoint: process.env.TATSUTA_BROWSER_WS_ENDPOINT || undefined,
+    loginDirectory: dbPath === ':memory:' ? undefined : join(dirname(dbPath), 'browser-login') });
   const reminders = new Reminders(registry.db);
   // The `google` service holds the tokens; without it (extension mode) they are kept beside the database.
   const google = new GoogleLink(process.env.GOOGLE_URL || connectorFromEnv(join(dirname(dbPath), 'google')));
   const schedules = new XangiSchedules(registry.db, client);
   const outputs = new Outputs(registry.db, xangiUrl);
-  const tools = new MainTools(management, executor, github, cloner, terminal, reminders, google, schedules);
+  const tools = new MainTools(management, executor, github, cloner, terminal, reminders, google, schedules, browser);
   const attachments = new Attachments(registry.db, xangiUrl);
   // Stored memories are always listed and used; `memory` turns on extraction, which costs one model call per reply.
   const memories = new MemoryStore(management);
@@ -89,6 +101,8 @@ export function createApp(dbPath: string, xangiUrl: string, options: {avatarDir?
       }
       const url = new URL(req.url!, 'http://localhost');
       res.setHeader('X-Content-Type-Options','nosniff');
+      if (viewKey && req.method === 'GET' && (req.headers.accept ?? '').includes('text/html') && !fromScreen(req))
+        res.setHeader('Set-Cookie', `${VIEW}=${viewKey}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Strict`);
       if(req.method==='GET'&&url.pathname==='/health')return send(200,{schemaVersion:2,id:'tatsuta',ready:true});
       if (req.headers.origin && new URL(req.headers.origin).host !== req.headers.host) return send(403, { error: '別サイトからの操作は許可されません' });
       if (openPaths.test(url.pathname) && await ui(req,res,url)) return;
@@ -107,13 +121,18 @@ export function createApp(dbPath: string, xangiUrl: string, options: {avatarDir?
         const raw = Buffer.concat(chunks).toString('utf8');
         body = raw ? JSON.parse(raw) : {};
       }
-      if(url.pathname==='/api/browser'&&req.method==='GET'){
-        const found=await xangiBrowser(xangiUrl,'read?image='+(url.searchParams.get('image')!=='false'));
-        return send(found.status,found.value);
-      }
-      if(req.method==='POST'&&browserPaths.some(name=>url.pathname==='/api/browser/'+name)){
-        const found=await xangiBrowser(xangiUrl,url.pathname.slice('/api/browser/'.length),body);
-        return send(found.status,found.value);
+      if (/^\/api\/(browser|terminal)(\/|$)/.test(url.pathname) && !fromScreen(req))
+        return send(403, { error: 'この操作は画面からだけ行えます' });
+      if(url.pathname==='/api/browser'&&req.method==='GET')return send(200,await browser.read('user',url.searchParams.get('image')!=='false'));
+      if(req.method==='POST'&&url.pathname.startsWith('/api/browser/')){
+        const name=url.pathname.slice('/api/browser/'.length),b=browser.browser;
+        const result=name==='open'?await b.open('user','agent',body.viewport)
+          :name==='action'?await b.action('user',body)
+          :name==='pointer'?await b.pointer('user',body.id,body.version,body.x,body.y)
+          :name==='control'?await b.control('user',body.id,body.version,body.owner,body.reason)
+          :name==='close'?await browser.end(body.id,body.version,'user')
+          :name==='forget-login'?await b.forgetLogin('user'):undefined;
+        if(result!==undefined)return send(200,result);
       }
       const parts = url.pathname.split('/').filter(Boolean).map(decodeURIComponent);
       const vendor:Record<string,string>={
@@ -263,8 +282,8 @@ export function createApp(dbPath: string, xangiUrl: string, options: {avatarDir?
     } catch (error) { send(400, { error: error instanceof Error ? error.message : String(error) }); }
   });
   server.on('listening',()=>{google.start();reminders.start();if(process.env.PROACTIVE!=='off'){proactive.start();suggestions.start()}});
-  server.on('close',()=>{google.stop();extractor?.stop();reminders.stop();proactive.stop();suggestions.stop();terminal.close();});
-  return { server, auth, registry, terminal, chat, reminders, proactive, suggestions, memories, extractor };
+  server.on('close',()=>{google.stop();extractor?.stop();reminders.stop();proactive.stop();suggestions.stop();terminal.close();void browser.close().catch(()=>{});});
+  return { server, auth, registry, terminal, browser, chat, reminders, proactive, suggestions, memories, extractor };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
@@ -273,4 +292,13 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const { server, auth } = createApp(path, process.env.XANGI_URL ?? 'http://127.0.0.1:18888', { memory: process.env.MEMORY_EXTRACTION !== 'off', password: process.env.TATSUTA_AUTH_TOKEN ?? '' });
   if (auth?.needsSetup) console.warn('No password yet: open Tatsuta and set one now. Whoever opens it first chooses the password.');
   server.listen(Number(process.env.PORT ?? 3080), process.env.HOST ?? '127.0.0.1', () => console.log('Wrapper ready'));
+}
+
+// The value of the screen cookie inside xangi, kept beside the database so open screens survive a restart.
+function screenKey(dbPath: string) {
+  if (dbPath === ':memory:') return randomBytes(32).toString('base64url');
+  const file = join(dirname(dbPath), 'screen-key');
+  try { return readFileSync(file, 'utf8').trim(); } catch { /* first start */ }
+  const key = randomBytes(32).toString('base64url');
+  try { writeFileSync(file, key, { mode: 0o600, flag: 'wx' }); return key; } catch { return readFileSync(file, 'utf8').trim(); }
 }

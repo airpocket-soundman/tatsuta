@@ -79,7 +79,8 @@ export class Auth {
       return good;
     } finally { this.pending--; }
   }
-  async authorized(req: IncomingMessage) {
+  /** A signed-in screen (the login cookie). A Bearer client, such as the MCP server, is not one. */
+  session(req: IncomingMessage) {
     const key = this.token || this.stored()?.secret;
     if (!key) return false;
     for (const part of (req.headers.cookie ?? '').split(';')) {
@@ -88,6 +89,10 @@ export class Auth {
       const [expires, signature] = value.split('.');
       if (Number(expires) > Date.now() / 1000 && signature && equal(signature, this.sign(Number(expires), key))) return true;
     }
+    return false;
+  }
+  async authorized(req: IncomingMessage) {
+    if (this.session(req)) return true;
     const bearer = /^Bearer (.+)$/.exec(req.headers.authorization ?? '')?.[1];
     return bearer ? await this.check(bearer) === true : false;
   }

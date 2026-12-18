@@ -10,14 +10,15 @@
     "mcp": "node src/mcp.ts",
     "test": "node --test test/*.test.ts test/ui/*.test.mjs",
     "prepare": "node scripts/prepare.mjs",
-    "browser:install": "playwright install chromium",
+    "browser:install": "playwright-core install chromium",
     "wake:fetch": "node scripts/fetch-wake.mjs",
     "icons": "node scripts/icons/render.mjs"
   },
   "dependencies": {
     "@lydell/node-pty": "1.1.0",
     "@xterm/addon-fit": "0.11.0",
-    "@xterm/xterm": "6.0.0"
+    "@xterm/xterm": "6.0.0",
+    "playwright-core": "1.64.1"
   },
   "devDependencies": {
     "playwright": "1.64.1"

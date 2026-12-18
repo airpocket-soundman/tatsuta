@@ -26,7 +26,10 @@ test('managed extension entrypoint emits ready, requires auth, and exits when st
     assert.equal((await(await fetch(ready.baseUrl+'/health',{headers})).json()).ready,true);
     const html=await(await fetch(ready.baseUrl+'/',{headers})).text();assert.ok(!html.includes('test-secret'));assert.match(html,/\/api\/extensions\/tatsuta\/service\/app.js/);assert.match(html,/href="\/api\/extensions\/tatsuta\/service\/manifest.webmanifest"/);
     assert.equal((await fetch(ready.baseUrl+'/api/settings',{headers})).status,200);
-    assert.equal((await fetch(ready.baseUrl+'/api/browser/open',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:'{}'})).status,502);   // forwarded to xangi, which is not there
+    // The person's browser controls need the screen cookie; xangi's token alone (the AI's requests) is not enough.
+    assert.equal((await fetch(ready.baseUrl+'/api/browser/open',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:'{}'})).status,403);
+    const page=await fetch(ready.baseUrl+'/',{headers:{...headers,Accept:'text/html'}});const cookie=page.headers.get('set-cookie')!.split(';')[0];
+    assert.equal((await fetch(ready.baseUrl+'/api/browser?image=false',{headers:{...headers,Cookie:cookie}})).status,200);
     const exit=once(child,'exit');child.stdin.end();assert.equal((await exit)[0],0);
   }finally{if(child.exitCode===null)child.kill();await new Promise(r=>setTimeout(r,100));rmSync(workspace,{recursive:true,force:true});}
 });

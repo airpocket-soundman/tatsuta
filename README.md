@@ -36,7 +36,7 @@ xangi拡張としての登録は[XANGI_SETUP.md](XANGI_SETUP.md)、Docker Compos
 - [機能一覧](docs/features.md)：できることと制限
 - [設定項目](docs/configuration.md)：環境変数
 - [サーバー配備](docs/deployment.md)、[xangi拡張の登録](XANGI_SETUP.md)
-- [アバター](docs/avatars.md)、[Gmail・カレンダー連携](docs/google.md)
+- [アバター](docs/avatars.md)、[共有ブラウザのエンジン](docs/browser-engine.md)、[Gmail・カレンダー連携](docs/google.md)
 - 内部仕様：[実行時の挙動](docs/running.md)、[メインエージェント](docs/main-agent.md)、[役割別ワーカー](docs/role-workers.md)
 - 設計時の資料：[システム仕様](docs/specification.md)、[開発計画](docs/development-plan.md)、[拡張化の仕様](docs/extension-migration.md)、[関連プロジェクト](docs/related-projects.md)
 
@@ -53,7 +53,7 @@ Tatsutaはシェル、ブラウザ、GitHubを操作できます。ログイン�
 
 ```sh
 npm ci
-npm run browser:install   # 画面の試験用Chromium
+npm run browser:install   # 共有ブラウザと画面の試験用Chromium
 npm test
 ```
 

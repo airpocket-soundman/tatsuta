@@ -67,7 +67,9 @@ GitHub CLIの呼び出しは[公式gh apiマニュアル](https://cli.github.com
 
 ## 共有ブラウザ
 
-ブラウザはxangiの「Xangi Browser」拡張を使う。Tatsuta独自の `browser_*` ツールはない。
+`browser_open` で起動・再利用し、`browser_read` で本文と操作できる要素の座標を読み、`browser_action` で操作する（navigate、click/move、type、key、scroll、back/forward/reload、new_tab/switch_tab/close_tab）。操作には最新のid・version・tabIdを指定し、古い世代は拒否される。AIが読むURLからはクエリと断片を除く。
+
+`browser_show` は開いている画面にブラウザを表示する（操作権限は変えない）。ログインなど本人の操作が必要なときは `browser_yield` で理由を伝えて渡す。本人が操作している間（`private: true`）、AIにはURL・本文・画像・タブを返さず、操作と終了を拒否する。返却は本人が画面の「Tatsutaに渡す」で行う。返答の停止ではAIの作業を止めて本人へ戻す。`browser_close` はAIが操作中のブラウザを終了し、保存したログインは残す。
 
 
 ## ターミナルの背景作業とログイン

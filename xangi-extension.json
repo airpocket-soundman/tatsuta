@@ -12,7 +12,7 @@
   "permissions": [
     "workspace/.tatsutaへSQLite DBを保存",
     "xangi Web Chat APIへ接続",
-    "xangiの共有ブラウザを通じてWebサイトを操作",
+    "共有ブラウザ（Chromium）でWebサイトを操作し、ログイン状態をworkspace/.tatsutaへ暗号化して保存",
     "共有ターミナルでコマンドを実行",
     "設定されたGitHub認証でリポジトリを操作"
   ],

@@ -1,10 +1,13 @@
-// Overlay for the shared xangi-browser: shows its screen inside Tatsuta and lets the person take
-// the controls (operate it themselves) or hand them back. All calls go to /api/browser/*, which
-// Tatsuta forwards to the extension's user API; ownership rules stay in xangi.
+// Overlay for the shared browser: shows its screen inside Tatsuta and lets the person take the
+// controls (operate it themselves) or hand them back. All calls go to /api/browser/*, the person's
+// side of Tatsuta's shared browser; Tatsuta's AI uses the browser_* tools.
 export function setupBrowserPanel() {
   const $ = id => document.getElementById(id);
   const dialog = $('browser-panel');
   let state = null, polling = false, busy = false, connected = false, timer = null;
+  // The AI's latest show request this screen has seen. The first read only records it, so a request
+  // made before this screen opened is not shown again; later ones open the panel on every open screen.
+  let presented;
   let queue = Promise.resolve(), queued = 0, userPointer = null, pointerPending = null, pointerTimer = null, pointerSending = false, pointerTask = Promise.resolve();
 
   async function request(path = '', body) {
@@ -101,6 +104,9 @@ export function setupBrowserPanel() {
 
   function render(next) {
     if (next && state && next.id === state.id && next.version < state.version) return;
+    const shown = next?.presentation;
+    if (presented === undefined) presented = shown?.requestId ?? null;
+    else if (shown && shown.requestId !== presented) { presented = shown.requestId; queueMicrotask(() => { place(true); expand(); }); }
     if (state?.id !== next?.id || state?.activeTabId !== next?.activeTabId) { userPointer = null; pointerPending = null; }
     if (state?.version !== next?.version) pointerPending = null;
     state = next; connected = true;
@@ -108,6 +114,9 @@ export function setupBrowserPanel() {
     const active = !!next, own = active && next.owner === 'user';
     $('bp-toggle').textContent = own ? 'Tatsutaに渡す' : '操作する';
     $('bp-toggle').disabled = !active || busy;
+    $('bp-forget').hidden = !next?.loginPersistence;
+    $('bp-forget').disabled = !own || busy;
+    $('bp-forget').title = own ? '保存したログイン情報を削除し、ブラウザを閉じます' : '削除するには先に「操作する」を押してください';
     for (const id of ['bp-back', 'bp-forward', 'bp-reload', 'bp-go', 'bp-up', 'bp-down']) $(id).disabled = !own || busy;
     if (document.activeElement !== $('bp-url')) $('bp-url').value = next?.url && next.url !== 'about:blank' ? next.url : '';
     $('bp-url').placeholder = own ? 'URL または検索語' : 'URL（操作するを押すと入力可）';
@@ -190,6 +199,10 @@ export function setupBrowserPanel() {
   $('bp-up').onclick = () => action({ action: 'scroll', y: -500 });
   $('bp-down').onclick = () => action({ action: 'scroll', y: 500 });
 
+  $('bp-forget').onclick = () => {
+    if (!confirm('共有ブラウザに保存したログイン情報（Cookieなど）を削除し、ブラウザを閉じます。よろしいですか？')) return;
+    run(() => request('/forget-login', {}));
+  };
   $('bp-toggle').onclick = () => { try { const owner = state?.owner === 'user' ? 'agent' : 'user'; run(() => request('/control', { ...identity(), owner })); } catch (e) { error(e); } };
 
   const stop = () => { clearInterval(timer); timer = null; render(state); };
@@ -202,8 +215,8 @@ export function setupBrowserPanel() {
     place(true);
     if (!state) run(() => request('/open', viewportRequest())).then(expand); else expand();
   });
-  // Keep the small window live while the browser runs. While it cannot be reached (the Xangi Browser
-  // extension is optional), back off to one check a minute instead of an error every two seconds.
+  // Keep the small window live while the browser runs. While it cannot be reached, back off to one
+  // check a minute instead of an error every two seconds.
   (function background() {
     if (!dialog.open && !document.hidden) poll();
     setTimeout(background, Math.min(60_000, 2000 * 2 ** Math.min(failures, 5)));

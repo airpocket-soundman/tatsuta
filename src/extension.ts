@@ -19,7 +19,7 @@ app.server.listen(0,'127.0.0.1',()=>{
   console.log(JSON.stringify({schemaVersion:2,event:'ready',id:'tatsuta',baseUrl:`http://127.0.0.1:${address.port}`,workspace}));
 });
 let stopping=false;
-async function stop(){if(stopping)return;stopping=true;app.terminal.close();app.server.closeAllConnections();await new Promise<void>(done=>app.server.close(()=>done()));app.registry.db.close();}
+async function stop(){if(stopping)return;stopping=true;app.terminal.close();await app.browser.close().catch(()=>{});app.server.closeAllConnections();await new Promise<void>(done=>app.server.close(()=>done()));app.registry.db.close();}
 process.stdin.resume();
 process.stdin.once('end',()=>void stop());
 process.once('SIGTERM',()=>void stop());

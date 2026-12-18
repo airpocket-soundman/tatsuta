@@ -8,6 +8,7 @@
 |---|---|---|---|
 | `TATSUTA_AUTH_TOKEN` | 空 | 同じ | ログインのパスワード（24文字以上）。空なら初回アクセスで設定 |
 | `XANGI_URL` | `http://127.0.0.1:18888` | 同じ（既定 `http://xangi:18888`） | xangiのWeb Chat API |
+| `TATSUTA_BROWSER_WS_ENDPOINT` | 空 | 同じ（`compose.browser.yaml` で設定） | 共有ブラウザのエンジン（Playwright 1.64.1のrun-server）。空ならローカルのChromiumを起動する（[ブラウザエンジン](browser-engine.md)） |
 | `HOST` / `PORT` | `127.0.0.1` / `3080` | `WRAPPER_BIND_ADDRESS`（公開アドレス、既定 `127.0.0.1`） | 待ち受け先 |
 | `DB_PATH` | `data/workers.sqlite` | 固定 | SQLite DB |
 | － | － | `WRAPPER_SOURCE` | Composeのビルド元ディレクトリ |
