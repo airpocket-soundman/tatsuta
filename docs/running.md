@@ -27,7 +27,7 @@ docker compose -f docker-compose.yml -f ../tatsuta/compose.wrapper.yaml up -d --
 
 xangiのWeb Chat APIを有効にし、コンテナ内部で `WEB_CHAT_HOST=0.0.0.0`、`WEB_CHAT_PORT=18888` に相当する設定で待ち受ける必要がある。ラッパーは内部URL `http://xangi:18888` へ接続する。xangiのポートをホスト側へ追加公開する必要はない。既存の設定を確認してから起動する。
 
-ラッパーの画面はホストの `127.0.0.1:3080` にだけ公開する。認証は[セットアップ](setup.md#ログイン)を参照。DBは専用の `wrapper-data` ボリュームに保存する。xangiのDBとは共用しない。
+Tatsutaの画面とAPIはホストの `127.0.0.1:3080` にだけ公開する。認証は[セットアップ](setup.md#ログイン)を参照。DBは専用の `wrapper-data` ボリュームに保存する。xangiのDBとは共用しない。
 
 ## 実行と復旧
 
