@@ -15,7 +15,7 @@ const listen = async (server: ReturnType<typeof createServer>) => {
 process.env.PROACTIVE = 'off';
 
 test('the person and Tatsuta share one browser, and a browser the person holds stays private', async t => {
-  const site = createServer((req, res) => { res.writeHead(200, { 'Content-Type': 'text/html' }); res.end('<title>Shared</title><p>secret page text</p><button>Send</button>'); });
+  const site = createServer((req, res) => { res.writeHead(200, { 'Content-Type': 'text/html' }); res.end('<title>Shared</title><p>secret page text</p><button>Send</button><div style="height:5000px"></div>'); });
   const siteUrl = await listen(site);
   const app = createApp(':memory:', 'http://127.0.0.1:1');
   const base = await listen(app.server);
@@ -43,6 +43,13 @@ test('the person and Tatsuta share one browser, and a browser the person holds s
   // The person takes the controls: the AI gets nothing and cannot act.
   const taken = (await post('control', { id: user.id, version: user.version, owner: 'user' })).value;
   assert.equal(taken.owner, 'user');
+  // Scrolling works before the person has put a pointer on the page (it used to scroll off the page).
+  const scrolled = (await post('action', { id: taken.id, version: taken.version, tabId: taken.activeTabId, action: 'scroll', y: 300 })).value;
+  assert.equal(scrolled.pointers.user, null);
+  await new Promise(r => setTimeout(r, 300));
+  assert.equal(await (app.browser.browser as any).tabs.get(scrolled.activeTabId).page.evaluate(() => scrollY), 300);
+  const latest = await (await fetch(base + '/api/browser?image=false')).json() as any;
+  Object.assign(taken, { version: latest.version });
   const hidden = await tool('browser_read');
   assert.equal(hidden.private, true);
   assert.equal(hidden.text, undefined);

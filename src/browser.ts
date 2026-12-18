@@ -274,7 +274,14 @@ export class SharedBrowser {
           if(args.action==='click')await page.mouse.click(pointer.x,pointer.y);else await page.mouse.move(pointer.x,pointer.y);
           this.pointers[actor]=pointer;break;
         }
-        case 'scroll':await this.restorePointer(actor);await page.mouse.wheel(number(args.x??0,-4000,4000),number(args.y,-4000,4000));break;
+        case 'scroll': {
+          // The wheel scrolls what is under the mouse. Before any pointer is placed it would be off the
+          // page (nothing scrolls), so use the middle of the page then.
+          const pointer=this.pointers[actor];
+          await page.mouse.move(pointer?.x??this.vp.width/2,pointer?.y??this.vp.height/2);
+          await page.mouse.wheel(number(args.x??0,-4000,4000),number(args.y,-4000,4000));
+          if(!pointer)await page.mouse.move(-1,-1);break;
+        }
         case 'type':if(typeof args.text!=='string'||args.text.length>20000)throw Error('入力が大きすぎます');await page.keyboard.insertText(args.text);break;
         case 'key':if(!['Enter','Tab','Shift+Tab','Backspace','Delete','Escape','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ControlOrMeta+a','Space','Home','End'].includes(args.key))throw Error('未対応のキーです');await page.keyboard.press(args.key);break;
         default:throw Error('未対応のブラウザ操作です');

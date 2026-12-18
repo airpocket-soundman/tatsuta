@@ -118,6 +118,8 @@ export function setupBrowserPanel() {
     $('bp-forget').disabled = !own || busy;
     $('bp-forget').title = own ? '保存したログイン情報を削除し、ブラウザを閉じます' : '削除するには先に「操作する」を押してください';
     for (const id of ['bp-back', 'bp-forward', 'bp-reload', 'bp-go', 'bp-up', 'bp-down']) $(id).disabled = !own || busy;
+    // While the person holds the controls a swipe scrolls the page instead of the panel.
+    $('bp-image').style.touchAction = own ? 'none' : '';
     if (document.activeElement !== $('bp-url')) $('bp-url').value = next?.url && next.url !== 'about:blank' ? next.url : '';
     $('bp-url').placeholder = own ? 'URL または検索語' : 'URL（操作するを押すと入力可）';
     $('bp-blank').hidden = !active || !(next.url === 'about:blank' || !next.url);
@@ -178,7 +180,7 @@ export function setupBrowserPanel() {
     userPointer = pointAt(e); renderPointers(); pointerPending = { ...identity(), ...userPointer };
     if (!pointerTimer && !pointerSending) pointerTimer = setTimeout(flushPointer, 80);
   };
-  $('bp-image').onclick = e => { if (!state || state.owner !== 'user') return; userPointer = pointAt(e); renderPointers(); action({ action: 'click', ...userPointer }); };
+  $('bp-image').onclick = e => { if (swiped) { swiped = false; return; } if (!state || state.owner !== 'user') return; userPointer = pointAt(e); renderPointers(); action({ action: 'click', ...userPointer }); };
   $('bp-image').onkeydown = e => {
     if (!state || state.owner !== 'user' || e.isComposing) return;
     const key = (e.ctrlKey || e.metaKey) && e.key === 'a' ? 'ControlOrMeta+a' : e.key;
@@ -196,6 +198,37 @@ export function setupBrowserPanel() {
   };
   $('bp-nav').onsubmit = e => { e.preventDefault(); const url = toUrl($('bp-url').value); if (url) { $('bp-url').blur(); action({ action: 'navigate', url }); } };
   for (const name of ['back', 'forward', 'reload']) $('bp-' + name).onclick = () => action({ action: name });
+  // The wheel and a swipe on the picture scroll the page while the person holds the controls. They
+  // come in many small steps: add them up and send one scroll at a time.
+  let scrollPending = 0, scrollTimer = null, swiped = false;
+  const owned = () => state?.owner === 'user' && connected;
+  function scrollBy(pixels) {
+    scrollPending += pixels;
+    if (scrollTimer) return;
+    scrollTimer = setTimeout(() => {
+      scrollTimer = null;
+      const y = Math.max(-4000, Math.min(4000, Math.round(scrollPending)));
+      scrollPending = 0;
+      if (y && owned()) action({ action: 'scroll', y });
+    }, 120);
+  }
+  // Screen pixels to page pixels (the picture is scaled to fit the panel).
+  const toPage = pixels => pixels * H() / ($('bp-image').getBoundingClientRect().height || H());
+  $('bp-image').addEventListener('wheel', e => {
+    if (!owned()) return;
+    e.preventDefault();
+    scrollBy(e.deltaMode === 1 ? e.deltaY * 40 : e.deltaMode === 2 ? e.deltaY * H() : toPage(e.deltaY));
+  }, { passive: false });
+  let touchY = null;
+  $('bp-image').addEventListener('touchstart', e => { touchY = e.touches.length === 1 ? e.touches[0].clientY : null; swiped = false; }, { passive: true });
+  $('bp-image').addEventListener('touchmove', e => {
+    if (touchY === null || e.touches.length !== 1 || !owned()) return;
+    e.preventDefault();
+    const y = e.touches[0].clientY, moved = touchY - y;
+    if (!swiped && Math.abs(moved) < 8) return;
+    swiped = true; touchY = y; scrollBy(toPage(moved));
+  }, { passive: false });
+  $('bp-image').addEventListener('touchend', () => { touchY = null; }, { passive: true });
   $('bp-up').onclick = () => action({ action: 'scroll', y: -500 });
   $('bp-down').onclick = () => action({ action: 'scroll', y: 500 });
 
