@@ -49,6 +49,7 @@ export function setupBrowserPanel() {
   function renderFloat(next) {
     const f = float;
     f.hidden = !next || dialog.open;
+    if (next) follow(next);
     if (next && !f.hidden) place(false);
     // Never leave an old frame up: a state without a picture clears it instead of keeping the last one.
     if (next?.image && !dialog.open) $('browser-float-image').src = 'data:image/jpeg;base64,' + next.image;
@@ -56,15 +57,37 @@ export function setupBrowserPanel() {
     $('browser-float-image').style.opacity = '';
     $('browser-float-label').textContent = (next?.owner === 'user' ? '手動操作中' : 'Tatsutaが操作中') + '（クリックで拡大）';
   }
-  // The small window sits inside Tatsuta's latest reply, so it scrolls away with the conversation.
+  // The small window sits in the reply of the turn in which the browser was last used, so it scrolls
+  // away with the conversation. That turn is remembered across reloads (per browser and page), and
+  // only a change in the browser (another page, tab or owner) moves it to the latest turn.
   // Messages are re-rendered (nodes replaced), so re-attach it to its anchor after every render.
   const float = $('browser-float');   // keep the element: a replaced turn node takes it out of the document
-  let anchor = null;
+  const ANCHOR_KEY = 'tatsuta:browser-anchor';
+  let anchor = null, seen = null;
   const turnNodes = () => [...document.querySelectorAll('#messages>.turn[data-turn]')];
+  const latestTurn = () => turnNodes().pop()?.dataset.turn ?? null;
+  const signature = s => s && JSON.stringify([s.id, s.version, s.owner, s.activeTabId, s.url]);
+  function remember() {
+    try { localStorage.setItem(ANCHOR_KEY, JSON.stringify({ signature: seen, turn: anchor })); } catch { /* private mode */ }
+  }
+  function follow(next) {
+    const sig = signature(next);
+    if (!sig || sig === seen) return;
+    if (seen === null) {
+      // First sight on this page: keep the turn saved for this same browser state, if any.
+      let saved = null;
+      try { saved = JSON.parse(localStorage.getItem(ANCHOR_KEY) || 'null'); } catch { /* ignore */ }
+      anchor = saved?.signature === sig && saved.turn ? saved.turn : latestTurn();
+    } else anchor = latestTurn();
+    seen = sig; remember();
+  }
   function place(reanchor) {
     const f = float;
-    if (reanchor || !anchor) anchor = turnNodes().pop()?.dataset.turn ?? null;
+    if (reanchor) { anchor = latestTurn(); remember(); }
+    if (!anchor && (anchor = latestTurn())) remember();
     const turn = anchor && turnNodes().find(n => n.dataset.turn === anchor);
+    // Its turn is not on screen (older history): leave it out rather than move it to the bottom.
+    if (!turn) { if (anchor && turnNodes().length) { f.remove(); return; } }
     const host = turn?.querySelector('.reply') ?? $('messages');
     if (f.parentNode !== host || host.lastElementChild !== f) host.append(f);
   }
